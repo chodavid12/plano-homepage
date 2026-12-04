@@ -208,6 +208,11 @@ async function main() {
         images = images.map((im) => ({ ...im, key: im.key ?? seqOld[im.sortOrder]?.key }));
         migrated++;
       }
+      // 재사용 현장도 seed 에 없는 파일 정리 — iCloud 충돌 사본("<hash> 2.webp")이 남아 커밋되는 것 방지
+      if (!DRY) {
+        const keepFiles = new Set(images.map((im) => path.basename(im.imageUrl)));
+        for (const f of fs.readdirSync(dir)) if (!keepFiles.has(f)) fs.rmSync(path.join(dir, f), { force: true });
+      }
       projects.push({ ...old, images, materials: materialsOf(pg), sortOrder: projects.length });
       reused++;
       continue;

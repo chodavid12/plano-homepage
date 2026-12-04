@@ -41,3 +41,6 @@ scratchpad/
 /*.png
 /*.heic
 /.next-verify/
+
+# iCloud 충돌 사본("<hash> 2.webp" 등) — 사이트 이미지 파일명엔 공백이 없다
+public/portfolio/**/* [0-9].*
