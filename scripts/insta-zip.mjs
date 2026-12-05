@@ -11,7 +11,7 @@
 // 옵션: --min=3(세트 최소 현장 수) · --out=insta(출력 폴더)
 // 현장 제외: --skip=59        (예: 사진이 다른 현장과 중복된 경우)
 // 스타일: --style=glass(기본, Liquid Glass) | photo(풀블리드 사진) | versus(A vs B 비교) | palette(컬러 팔레트)
-//        | zip(레퍼런스형: 사진 2장 위아래 + 작은 라벨). 공간에 '거실주방' 을 주면 한 집당 위 거실·아래 주방(zip 전용)
+//        | zip(레퍼런스형: 사진 2장 위아래 + 작은 라벨) | mua(사진 커버 + 흰 제목·태그 칩 + 명조 인용 카드). 공간에 '거실주방' 을 주면 한 집당 위 거실·아래 주방(zip 전용)
 // 사진 교체: --pick=64:3,15:2  → 현장 64 는 해당 공간 3번째 사진을 메인으로
 // 요구: playwright(require 가능해야 함). 폰트 오프라인 사용 시 PRETENDARD_WOFF2=/path/PretendardVariable.woff2
 
@@ -631,6 +631,63 @@ ${[...new Set(lines)].join("\n")}
 }
 
 STYLES.zip = (ctx) => [zipStyle.cover(ctx), ...ctx.homes.map((h) => zipStyle.home({ h })), zipStyle.outro(ctx)];
+
+// 5) MUA — 무아공간 피드 문법: 사진 커버 + 왼쪽 아래 흰 제목 + 태그 칩 / 명조 인용 카드 / 사진 위 공지 카드
+const muaCss = `<style>
+@import url("https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500;600&display=block");
+.mb{position:absolute;left:56px;top:52px;font-size:22px;font-weight:700;letter-spacing:.04em;color:#fff;text-shadow:0 1px 8px rgba(26,23,20,.25)}
+.mh{font-size:66px;font-weight:500;line-height:1.28;letter-spacing:-.03em;color:#fff;text-shadow:0 2px 18px rgba(26,23,20,.28)}
+.chip{display:inline-block;margin-top:22px;padding:7px 14px;border-radius:4px;background:rgba(40,36,32,.55);color:#fff;font-size:22px;font-weight:500;letter-spacing:-.01em}
+.serif{font-family:"Noto Serif KR",serif}
+.mshade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(26,23,20,.18) 0%,rgba(26,23,20,0) 18%,rgba(26,23,20,0) 45%,rgba(26,23,20,.5) 100%)}
+</style>`;
+const muaPage = (body) => page(muaCss + body);
+const BRAND = "PLANO DESIGN";
+
+const muaStyle = {
+  cover: ({ name, room, homes }) => muaPage(`
+<div class="card">
+  <img class="ph full" src="${img((homes[0].shots[1] ?? homes[0].hero).imageUrl)}"><div class="mshade"></div>
+  <div class="mb">${BRAND}</div>
+  <div style="position:absolute;left:56px;right:56px;bottom:150px">
+    <div class="mh">${esc(name)}<br>${esc(room)} 인테리어 ZIP</div>
+    <div class="chip">#아파트인테리어</div>
+  </div>
+</div>`),
+  intro: ({ name, room, homes }) => muaPage(`
+<div class="card" style="background:#E8DECF">
+  <div style="position:absolute;left:64px;right:64px;top:60px;display:flex;justify-content:space-between;font-size:18px;letter-spacing:.2em;color:${C.mute}">
+    <span>APARTMENT ZIP</span><span>${esc(name)}</span></div>
+  <div style="position:absolute;left:64px;right:64px;top:64px;margin-top:40px;height:1px;background:rgba(110,101,90,.25)"></div>
+  <div class="serif" style="position:absolute;left:64px;right:64px;top:300px;color:${C.ink}">
+    <div style="font-size:72px;line-height:1;color:${C.wood}">“</div>
+    <div style="margin-top:18px;font-size:70px;font-weight:500;line-height:1.5;letter-spacing:-.02em">같은 단지 안에서<br>${homes.length}개의 ${esc(room)}이<br>모두 다르게 완성됐습니다.</div>
+  </div>
+  <div style="position:absolute;left:64px;right:64px;bottom:150px;height:1px;background:rgba(110,101,90,.25)"></div>
+  <div class="serif" style="position:absolute;left:64px;bottom:186px;font-size:24px;line-height:1.6;color:${C.mute}">구조는 같아도 마감재와 컬러가<br>공간의 인상을 바꿉니다.</div>
+  <div style="position:absolute;left:64px;right:64px;bottom:72px;display:flex;justify-content:space-between;align-items:center;font-size:19px;color:${C.mute}">
+    <span style="font-weight:700;letter-spacing:.04em">${BRAND}</span><span>넘겨서 보기 ›</span></div>
+</div>`),
+  home: ({ room, h }) => muaPage(`
+<div class="card">
+  <img class="ph full" src="${img(h.hero.imageUrl)}"><div class="mshade"></div>
+  <div class="mb">${BRAND}</div>
+  <div style="position:absolute;left:56px;right:56px;bottom:150px">
+    <div class="mh" style="font-size:58px">${esc(aptKo(h))}<br>${esc(headlineOf(h, room))}</div>
+    <div class="chip">#${esc(pyKo(h))} ${esc(room)}</div>
+  </div>
+</div>`),
+  outro: ({ room, homes }) => muaPage(`
+<div class="card">
+  <img class="ph full" src="${img(homes[homes.length - 1].hero.imageUrl)}"><div class="full" style="background:rgba(26,23,20,.22)"></div>
+  <div class="center" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:640px;height:860px;background:rgba(232,222,207,.94);box-shadow:0 30px 60px -20px rgba(26,23,20,.4);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 60px;color:${C.ink}">
+    <div style="font-size:30px;font-weight:500;letter-spacing:.02em">CONSULTING</div>
+    <div class="serif" style="margin-top:60px;font-size:27px;line-height:1.9;color:#2C2823">같은 단지, 같은 평형이라도<br><b style="font-weight:600">우리 집만의 ${esc(room)}</b>은 다릅니다.<br><br>평형별 시공 사례와 자재 정보는<br>홈페이지 포트폴리오에서,<br>상담 신청은 프로필 링크에서.</div>
+    <div style="margin-top:90px;font-size:19px;font-weight:700;letter-spacing:.04em;color:${C.mute}">${BRAND}</div>
+  </div>
+</div>`),
+};
+STYLES.mua = (ctx) => [muaStyle.cover(ctx), muaStyle.intro(ctx), ...ctx.homes.map((h) => muaStyle.home({ room: ctx.room, h })), muaStyle.outro(ctx)];
 
 // ── 렌더 ──────────────────────────────────────────────
 async function renderSet(browser, name, room, list) {
