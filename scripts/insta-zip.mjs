@@ -11,6 +11,7 @@
 // 옵션: --min=3(세트 최소 현장 수) · --out=insta(출력 폴더)
 // 현장 제외: --skip=59        (예: 사진이 다른 현장과 중복된 경우)
 // 스타일: --style=glass(기본, Liquid Glass) | photo(풀블리드 사진) | versus(A vs B 비교) | palette(컬러 팔레트)
+//        | zip(레퍼런스형: 사진 2장 위아래 + 작은 라벨). 공간에 '거실주방' 을 주면 한 집당 위 거실·아래 주방(zip 전용)
 // 사진 교체: --pick=64:3,15:2  → 현장 64 는 해당 공간 3번째 사진을 메인으로
 // 요구: playwright(require 가능해야 함). 폰트 오프라인 사용 시 PRETENDARD_WOFF2=/path/PretendardVariable.woff2
 
@@ -71,11 +72,14 @@ function groups(projects, room) {
   const m = new Map();
   for (const p of projects) {
     if (SKIP.has(p.no)) continue;
-    const imgs = p.images.filter((i) => i.room === room);
-    if (!imgs.length) continue;
+    const byRoom = (r) => p.images.filter((i) => i.room === r).sort((a, b) => a.sortOrder - b.sortOrder);
+    const combo = room === "거실주방"; // 레퍼런스형: 위 거실 · 아래 주방
+    const imgs = byRoom(combo ? "거실" : room);
+    const kitchen = combo ? byRoom("주방") : null;
+    if (!imgs.length || (combo && !kitchen.length)) continue;
     const k = complexKey(p.apartment ?? p.title);
     if (!m.has(k)) m.set(k, []);
-    m.get(k).push({ ...p, roomImgs: imgs.sort((a, b) => a.sortOrder - b.sortOrder) });
+    m.get(k).push({ ...p, roomImgs: imgs, kitchenImgs: kitchen });
   }
   for (const list of m.values()) list.sort((a, b) => pyOf(a) - pyOf(b) || a.sortOrder - b.sortOrder);
   return m;
@@ -170,6 +174,7 @@ function css() {
     ? `url("${pathToFileURL(process.env.PRETENDARD_WOFF2).href}") format("woff2")`
     : `url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/woff2/PretendardVariable.woff2") format("woff2")`;
   return `
+@import url("https://fonts.googleapis.com/css2?family=Jost:wght@300;400&display=block");
 @font-face{font-family:"Pretendard Variable";src:${pre};font-weight:45 920;font-display:block}
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{width:${W}px;height:${H}px;overflow:hidden}
@@ -554,6 +559,79 @@ const STYLES = {
   palette: (ctx) => [paletteStyle.cover(ctx), ...ctx.homes.map((h, i) => paletteStyle.home({ room: ctx.room, h, i: i + 1 })), plainOutro(ctx)],
 };
 
+// 4) ZIP — 레퍼런스형: 세로 디테일 사진 커버 + 가는 장평 타이틀 / 현장마다 사진 2장 위아래 + 작은 라벨
+const BRAND_SPLIT = /(삼성래미안|래미안|푸르지오|센트레빌|자이|힐스테이트|현대|롯데캐슬|브라운스톤|아너스빌|휴먼시아|하이츠빌|유앤미|아이파크|리버파크|프리우스|트윈파크|청구|삼환|금강|동양|대우|우성)/;
+function splitName(name) {
+  const m = name.match(BRAND_SPLIT);
+  if (m && m.index > 0) return [name.slice(0, m.index), name.slice(m.index)];
+  if (name.length <= 5) return [name];
+  const k = Math.ceil(name.length / 2);
+  return [name.slice(0, k), name.slice(k)];
+}
+const aptBase = (h) => h.apartment.normalize("NFC").replace(/\(.*?\)/g, "").replace(/\s*\d+\s*py/i, "").replace(/\s+/g, " ").trim();
+const roomLabel = (room) => (room === "거실주방" ? "거실·주방" : room);
+const zipCss = `<style>
+.zt{font-weight:200;font-size:220px;line-height:1.02;letter-spacing:-.01em;transform:scaleX(.62);text-shadow:0 2px 30px rgba(26,23,20,.16)}
+.zs{margin-top:26px;font-size:34px;font-weight:500;letter-spacing:.01em;text-shadow:0 1px 14px rgba(26,23,20,.22)}
+.zl{font-size:31px;font-weight:300;letter-spacing:.01em;color:#fff;text-shadow:0 1px 10px rgba(26,23,20,.3)}
+.zl .py{font-family:Jost,"Pretendard Variable",sans-serif;font-weight:300;letter-spacing:.06em}
+</style>`;
+const zipPage = (body) => page(zipCss + body);
+const coverShot = (homes) => homes.flatMap((h) => h.coverPool ?? h.roomImgs).find((i) => (i.height ?? 0) > (i.width ?? 0)) ?? homes[0].hero;
+
+const zipStyle = {
+  cover: ({ name, room, homes }) => zipPage(`
+<div class="card" style="color:#fff">
+  <img class="ph full" src="${img(coverShot(homes).imageUrl)}"><div class="full" style="background:rgba(26,23,20,.10)"></div>
+  <div class="center" style="position:absolute;left:0;right:0;top:50%;transform:translateY(-52%)">
+    ${splitName(name).map((l) => `<div class="zt">${esc(l)}</div>`).join("")}
+    <div class="zs">${room === "거실주방" ? "" : `${esc(room)} `}인테리어 모음 ZIP</div>
+  </div>
+</div>`),
+  home: ({ h }) => {
+    const [a, b] = h.shots;
+    const half = (H - 4) / 2;
+    const photos = b
+      ? `<div style="position:absolute;left:0;right:0;top:0;height:${half}px"><img class="ph" src="${img(a.imageUrl)}"></div>
+         <div style="position:absolute;left:0;right:0;bottom:0;height:${half}px"><img class="ph" src="${img(b.imageUrl)}"></div>`
+      : `<img class="ph full" src="${img(a.imageUrl)}">`;
+    return zipPage(`
+<div class="card" style="background:#fff">
+  ${photos}
+  <div class="zl" style="position:absolute;left:76px;bottom:86px">${esc(aptBase(h))} <span style="opacity:.85">|</span> <span class="py">${pyOf(h)}PY</span></div>
+</div>`);
+  },
+  outro: ({ room, homes }) => zipPage(`
+<div class="card" style="color:#fff">
+  <img class="ph full" src="${img(homes[homes.length - 1].hero.imageUrl)}"><div class="full" style="background:rgba(26,23,20,.38)"></div>
+  <div class="center" style="position:absolute;left:0;right:0;top:50%;transform:translateY(-50%)">
+    <span class="sym" style="width:84px;height:84px"></span>
+    <div class="jost" style="margin-top:34px;font-family:Jost,sans-serif;font-weight:300;font-size:60px;letter-spacing:.32em;padding-left:.32em">PLANO DESIGN</div>
+    <div class="zs" style="font-weight:400;font-size:30px">${esc(roomLabel(room))} 인테리어 상담은 프로필 링크에서</div>
+  </div>
+</div>`),
+};
+
+function captionZip({ name, room, homes }) {
+  const tag = name.replace(/\s/g, "");
+  const r = roomLabel(room);
+  const lines = homes.map((h) => `· ${aptBase(h)} | ${pyOf(h)}PY`);
+  return `[인테리어 모음 ZIP | ${name}${room === "거실주방" ? "" : ` ${room}`}]
+
+오늘은 플라노디자인이 시공한 ${name} ${r} ${homes.length}곳을 모아봤어요.
+같은 단지라도 마감재와 컬러에 따라 분위기가 이렇게 달라집니다.
+
+${[...new Set(lines)].join("\n")}
+
+저장해두고 우리 집 공사 때 꺼내보세요.
+상담 신청은 프로필 링크에서.
+
+#${tag} #${tag}인테리어 #${tag}리모델링 #아파트인테리어 #인테리어모음 #${room === "거실" ? "거실인테리어" : "주방인테리어"} #플라노디자인 #planodesign #인테리어시공 #리모델링
+`;
+}
+
+STYLES.zip = (ctx) => [zipStyle.cover(ctx), ...ctx.homes.map((h) => zipStyle.home({ h })), zipStyle.outro(ctx)];
+
 // ── 렌더 ──────────────────────────────────────────────
 async function renderSet(browser, name, room, list) {
   const homes = list.map((p) => {
@@ -562,11 +640,17 @@ async function renderSet(browser, name, room, list) {
     const k = PICK[p.no] ? PICK[p.no] - 1 : 0;
     const hero = p.roomImgs[k] ?? pool[0];
     const rest = pool.filter((x) => x !== hero);
+    if (p.kitchenImgs) {
+      const kl = p.kitchenImgs.filter((i) => (i.width ?? 3) >= (i.height ?? 2));
+      return { ...p, hero, shots: [hero, kl[0] ?? p.kitchenImgs[0]], coverPool: p.kitchenImgs };
+    }
     return { ...p, hero, shots: [hero, ...rest].slice(0, 3) };
   });
-  const style = String(flags.style ?? "glass");
+  const style = String(flags.style ?? (room === "거실주방" ? "zip" : "glass"));
   if (!STYLES[style]) throw new Error(`--style 은 ${Object.keys(STYLES).join(" | ")} 중 하나`);
-  const dir = path.join(OUT, name, style === "glass" ? `${room}편` : `${room}편-${style}`);
+  if (room === "거실주방" && style !== "zip") throw new Error("거실주방 은 --style=zip 에서만 지원");
+  const folder = `${room === "거실주방" ? "거실·주방" : room}편`;
+  const dir = path.join(OUT, name, style === "glass" ? folder : `${folder}-${style}`);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
 
@@ -585,7 +669,7 @@ async function renderSet(browser, name, room, list) {
   }
   await pg.close();
   fs.rmSync(tmp, { recursive: true, force: true });
-  fs.writeFileSync(path.join(dir, "caption.txt"), captionText({ name, room, homes }));
+  fs.writeFileSync(path.join(dir, "caption.txt"), (style === "zip" ? captionZip : captionText)({ name, room, homes }));
   console.log(`✓ ${name} Zip · ${room}편 — ${cards.length}장 → ${path.relative(ROOT, dir)}`);
 }
 
@@ -608,7 +692,7 @@ async function main() {
       for (const [k, list] of groups(projects, room)) if (list.length >= MIN) jobs.push([k, room, list]);
   } else {
     const [q, room = "주방"] = pos;
-    if (!q) throw new Error("사용법: node scripts/insta-zip.mjs <단지명> [주방|거실] — 또는 --list / --all");
+    if (!q) throw new Error("사용법: node scripts/insta-zip.mjs <단지명> [주방|거실|거실주방] — 또는 --list / --all");
     const g = groups(projects, room);
     const key = [...g.keys()].find((k) => k.includes(q.replace(/\s/g, "")));
     if (!key) throw new Error(`'${q}' ${room} 사진이 있는 현장이 없습니다. --list 로 확인하세요.`);
