@@ -256,7 +256,7 @@ function homeCard({ room, h, i }) {
   ${symBtn(`right:${M + 24}px;top:${M + 24}px`, 64)}
   <div class="lg frost" style="left:${M}px;right:${M}px;bottom:${M}px;padding:40px 44px 38px">
     <div class="h1 center" style="font-size:${hl.length > 13 ? 50 : 58}px">${esc(hl)}</div>
-    <div class="sub center" style="margin-top:12px;font-size:25px">${esc(aptKo(h))} ${esc(room)} · <span class="link">planodesign.kr/portfolio/${h.no} ›</span></div>
+    <div class="sub center" style="margin-top:12px;font-size:25px">${esc(aptKo(h))} ${esc(room)}</div>
     <div style="margin-top:28px;display:grid;grid-template-columns:repeat(${specs.length},1fr);gap:12px">
       ${specs.map(([k, v]) => `<div class="center" style="padding:16px 12px;border-radius:26px;background:rgba(255,255,255,.42);box-shadow:inset 0 1px 0 rgba(255,255,255,.9)">
         <div style="font-size:19px;font-weight:600;color:${C.wood}">${esc(k)}</div>
@@ -279,7 +279,7 @@ function overviewCard({ name, room, homes }) {
     <div class="lg pill" style="left:${x + 14}px;top:${y + th - 58}px;height:44px;padding:0 18px;font-size:19px">${pad(k + 1)} · ${esc(pyKo(h))}</div>`; }).join("");
   const f = at(n);
   const filler = empty ? `<div class="lg frost" style="left:${f.x}px;top:${f.y}px;width:${tw * empty + gap * (empty - 1)}px;height:${th}px;border-radius:30px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:${C.wood}">
-      <span class="sym" style="width:60px;height:60px"></span><div style="font-size:21px;font-weight:600;color:${C.mute}">planodesign.kr</div></div>` : "";
+      <span class="sym" style="width:60px;height:60px"></span><div style="font-size:20px;font-weight:600;letter-spacing:.18em;color:${C.mute}">PLANO DESIGN</div></div>` : "";
   return page(`
 <div class="card">
   ${ambient(homes[0].hero.imageUrl)}
@@ -352,7 +352,7 @@ function applyLiquidGlass() {
 
 function captionText({ name, room, homes }) {
   const tag = name.replace(/\s/g, "");
-  const lines = homes.map((h, i) => `${pad(i + 1)}  ${headlineOf(h, room)} — ${pyKo(h)}  planodesign.kr/portfolio/${h.no}`);
+  const lines = homes.map((h, i) => `${pad(i + 1)}  ${headlineOf(h, room)} — ${pyKo(h)}`);
   return `${name} Zip. ${room}편
 
 같은 구조, ${homes.length}개의 다른 ${room}.
