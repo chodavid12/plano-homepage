@@ -12,6 +12,7 @@
 // 현장 제외: --skip=59        (예: 사진이 다른 현장과 중복된 경우)
 // 스타일: --style=glass(기본, Liquid Glass) | photo(풀블리드 사진) | versus(A vs B 비교) | palette(컬러 팔레트)
 //        | zip(레퍼런스형: 사진 2장 위아래 + 작은 라벨) | mua(사진 커버 + 흰 제목·태그 칩 + 명조 인용 카드). 공간에 '거실주방' 을 주면 한 집당 위 거실·아래 주방(zip 전용)
+// 동네 단위: --region=흑석 [주방] [거실]  → "흑석 아파트" 한 세트(단지명이 흑석으로 시작 + REGION_ALIASES)
 // 사진 교체: --pick=64:3,15:2  → 현장 64 는 해당 공간 3번째 사진을 메인으로
 // 요구: playwright(require 가능해야 함). 폰트 오프라인 사용 시 PRETENDARD_WOFF2=/path/PretendardVariable.woff2
 
@@ -68,21 +69,37 @@ function complexKey(apt) {
 
 const pyOf = (p) => Number((p.areaSupply ?? p.apartment ?? "").match(/(\d+)\s*py/i)?.[1] ?? 0);
 
+/** 그 공간 사진이 있으면 세트용 항목으로, 없으면 null */
+function withRoom(p, room) {
+  if (SKIP.has(p.no)) return null;
+  const byRoom = (r) => p.images.filter((i) => i.room === r).sort((a, b) => a.sortOrder - b.sortOrder);
+  const combo = room === "거실주방"; // 레퍼런스형: 위 거실 · 아래 주방
+  const imgs = byRoom(combo ? "거실" : room);
+  const kitchen = combo ? byRoom("주방") : null;
+  if (!imgs.length || (combo && !kitchen.length)) return null;
+  return { ...p, roomImgs: imgs, kitchenImgs: kitchen };
+}
+
 function groups(projects, room) {
   const m = new Map();
   for (const p of projects) {
-    if (SKIP.has(p.no)) continue;
-    const byRoom = (r) => p.images.filter((i) => i.room === r).sort((a, b) => a.sortOrder - b.sortOrder);
-    const combo = room === "거실주방"; // 레퍼런스형: 위 거실 · 아래 주방
-    const imgs = byRoom(combo ? "거실" : room);
-    const kitchen = combo ? byRoom("주방") : null;
-    if (!imgs.length || (combo && !kitchen.length)) continue;
+    const e = withRoom(p, room);
+    if (!e) continue;
     const k = complexKey(p.apartment ?? p.title);
     if (!m.has(k)) m.set(k, []);
-    m.get(k).push({ ...p, roomImgs: imgs, kitchenImgs: kitchen });
+    m.get(k).push(e);
   }
   for (const list of m.values()) list.sort((a, b) => pyOf(a) - pyOf(b) || a.sortOrder - b.sortOrder);
   return m;
+}
+
+// 동네 → 단지명 접두어. 단지명이 동네로 시작하지 않는 곳(예: 흑석동 명수대현대)은 여기 적는다
+const REGION_ALIASES = { 흑석: ["명수대"] };
+/** 동네 단위 세트 — 현장 많은 단지부터, 단지 안에서는 평형 순 */
+function regionList(projects, room, region) {
+  const prefixes = [region, ...(REGION_ALIASES[region] ?? [])];
+  const g = groups(projects.filter((p) => prefixes.some((x) => (p.apartment ?? "").normalize("NFC").replace(/\s/g, "").startsWith(x))), room);
+  return [...g.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "ko")).flatMap(([, list]) => list);
 }
 
 // ── 자재 문구 ─────────────────────────────────────────
@@ -140,7 +157,7 @@ const SYMBOL = `data:image/png;base64,${fs.readFileSync(path.join(ROOT, "public/
 const C = { paper: "#FAF8F3", surface: "#F3EDE3", line: "#E8DECF", wood: "#9C7C52", woodDk: "#7E6340", mute: "#6E655A", ink: "#1A1714" };
 
 const pyKo = (h) => `${pyOf(h)}평`;
-const aptKo = (h) => h.apartment.replace(/\s+/g, " ").replace(/(\d+)\s*py/i, "$1평").trim();
+const aptKo = (h) => h.apartment.normalize("NFC").replace(/아파트/g, "").replace(/\s+/g, " ").replace(/(\d+)\s*py/i, "$1평").trim();
 const pad = (n) => String(n).padStart(2, "0");
 
 /** 카드 헤드라인 — 그 집의 대표 마감 컬러 (주방=도어, 거실=마루) */
@@ -654,17 +671,17 @@ const muaStyle = {
     <div class="chip">#아파트인테리어</div>
   </div>
 </div>`),
-  intro: ({ name, room, homes }) => muaPage(`
+  intro: ({ name, room, homes, scope }) => muaPage(`
 <div class="card" style="background:#E8DECF">
   <div style="position:absolute;left:64px;right:64px;top:60px;display:flex;justify-content:space-between;font-size:18px;letter-spacing:.2em;color:${C.mute}">
     <span>APARTMENT ZIP</span><span>${esc(name)}</span></div>
   <div style="position:absolute;left:64px;right:64px;top:64px;margin-top:40px;height:1px;background:rgba(110,101,90,.25)"></div>
   <div class="serif" style="position:absolute;left:64px;right:64px;top:300px;color:${C.ink}">
     <div style="font-size:72px;line-height:1;color:${C.wood}">“</div>
-    <div style="margin-top:18px;font-size:70px;font-weight:500;line-height:1.5;letter-spacing:-.02em">같은 단지 안에서<br>${homes.length}개의 ${esc(room)}이<br>모두 다르게 완성됐습니다.</div>
+    <div style="margin-top:18px;font-size:70px;font-weight:500;line-height:1.5;letter-spacing:-.02em">같은 ${scope === "region" ? "동네" : "단지"} 안에서<br>${homes.length}개의 ${esc(room)}이<br>모두 다르게 완성됐습니다.</div>
   </div>
   <div style="position:absolute;left:64px;right:64px;bottom:150px;height:1px;background:rgba(110,101,90,.25)"></div>
-  <div class="serif" style="position:absolute;left:64px;bottom:186px;font-size:24px;line-height:1.6;color:${C.mute}">구조는 같아도 마감재와 컬러가<br>공간의 인상을 바꿉니다.</div>
+  <div class="serif" style="position:absolute;left:64px;bottom:186px;font-size:24px;line-height:1.6;color:${C.mute}">${scope === "region" ? `${new Set(homes.map((h) => complexKey(h.apartment))).size}개 단지, ${sizesOf(homes)[0]}평부터 ${sizesOf(homes).at(-1)}평까지.<br>마감재와 컬러가 공간의 인상을 바꿉니다.` : "구조는 같아도 마감재와 컬러가<br>공간의 인상을 바꿉니다."}</div>
   <div style="position:absolute;left:64px;right:64px;bottom:72px;display:flex;justify-content:space-between;align-items:center;font-size:19px;color:${C.mute}">
     <span style="font-weight:700;letter-spacing:.04em">${BRAND}</span><span>넘겨서 보기 ›</span></div>
 </div>`),
@@ -677,20 +694,40 @@ const muaStyle = {
     <div class="chip">#${esc(pyKo(h))} ${esc(room)}</div>
   </div>
 </div>`),
-  outro: ({ room, homes }) => muaPage(`
+  outro: ({ room, homes, scope }) => muaPage(`
 <div class="card">
   <img class="ph full" src="${img(homes[homes.length - 1].hero.imageUrl)}"><div class="full" style="background:rgba(26,23,20,.22)"></div>
   <div class="center" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:640px;height:860px;background:rgba(232,222,207,.94);box-shadow:0 30px 60px -20px rgba(26,23,20,.4);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 60px;color:${C.ink}">
     <div style="font-size:30px;font-weight:500;letter-spacing:.02em">CONSULTING</div>
-    <div class="serif" style="margin-top:60px;font-size:27px;line-height:1.9;color:#2C2823">같은 단지, 같은 평형이라도<br><b style="font-weight:600">우리 집만의 ${esc(room)}</b>은 다릅니다.<br><br>평형별 시공 사례와 자재 정보는<br>홈페이지 포트폴리오에서,<br>상담 신청은 프로필 링크에서.</div>
+    <div class="serif" style="margin-top:60px;font-size:27px;line-height:1.9;color:#2C2823">같은 ${scope === "region" ? "동네" : "단지"}, 같은 평형이라도<br><b style="font-weight:600">우리 집만의 ${esc(room)}</b>은 다릅니다.<br><br>평형별 시공 사례와 자재 정보는<br>홈페이지 포트폴리오에서,<br>상담 신청은 프로필 링크에서.</div>
     <div style="margin-top:90px;font-size:19px;font-weight:700;letter-spacing:.04em;color:${C.mute}">${BRAND}</div>
   </div>
 </div>`),
 };
+function captionMua({ name, room, homes, scope }) {
+  const region = scope === "region";
+  const tags = region
+    ? [...new Set(homes.map((h) => complexKey(h.apartment)))].map((k) => `#${k}`).join(" ")
+    : `#${name.replace(/\s/g, "")} #${name.replace(/\s/g, "")}인테리어`;
+  const lines = homes.map((h, i) => `${pad(i + 1)}  ${aptKo(h)} — ${headlineOf(h, room)}`);
+  return `[${name} ${room} 인테리어 ZIP]
+
+같은 ${region ? "동네" : "단지"} 안에서 ${homes.length}개의 ${room}이 모두 다르게 완성됐습니다.
+플라노디자인이 ${name}에서 시공한 ${room}을 한곳에 모았어요.
+
+${lines.join("\n")}
+
+저장해두고 우리 집 공사 때 꺼내보세요.
+상담 신청은 프로필 링크에서.
+
+${region ? `#${name.replace(/\s/g, "")} #${name.split(" ")[0]}동인테리어 ` : ""}${tags} #아파트인테리어 #${room}인테리어 #플라노디자인 #planodesign #인테리어시공 #리모델링
+`;
+}
+
 STYLES.mua = (ctx) => [muaStyle.cover(ctx), muaStyle.intro(ctx), ...ctx.homes.map((h) => muaStyle.home({ room: ctx.room, h })), muaStyle.outro(ctx)];
 
 // ── 렌더 ──────────────────────────────────────────────
-async function renderSet(browser, name, room, list) {
+async function renderSet(browser, name, room, list, scope = "complex") {
   const homes = list.map((p) => {
     const ls = p.roomImgs.filter((i) => (i.width ?? 3) >= (i.height ?? 2)); // 가로 사진 우선
     const pool = ls.length ? ls : p.roomImgs;
@@ -711,7 +748,7 @@ async function renderSet(browser, name, room, list) {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
 
-  const cards = STYLES[style]({ name, room, homes });
+  const cards = STYLES[style]({ name, room, homes, scope });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "insta-"));
   const pg = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   for (const [idx, html] of cards.entries()) {
@@ -726,7 +763,7 @@ async function renderSet(browser, name, room, list) {
   }
   await pg.close();
   fs.rmSync(tmp, { recursive: true, force: true });
-  fs.writeFileSync(path.join(dir, "caption.txt"), (style === "zip" ? captionZip : captionText)({ name, room, homes }));
+  fs.writeFileSync(path.join(dir, "caption.txt"), (style === "zip" ? captionZip : style === "mua" ? captionMua : captionText)({ name, room, homes, scope }));
   console.log(`✓ ${name} Zip · ${room}편 — ${cards.length}장 → ${path.relative(ROOT, dir)}`);
 }
 
@@ -744,7 +781,15 @@ async function main() {
   }
 
   const jobs = [];
-  if (flags.all) {
+  if (flags.region) {
+    const region = String(flags.region);
+    for (const room of pos.length ? pos : ["주방"]) {
+      const list = regionList(projects, room, region);
+      if (!list.length) throw new Error(`'${region}' 동네에 ${room} 사진이 있는 현장이 없습니다.`);
+      if (list.length > 18) console.warn(`! ${list.length}곳 — 인스타 캐러셀은 최대 20장(커버·인용·상담 포함)이라 18곳까지만 넣는다`);
+      jobs.push([`${region} 아파트`, room, list.slice(0, 18), "region"]);
+    }
+  } else if (flags.all) {
     for (const room of rooms)
       for (const [k, list] of groups(projects, room)) if (list.length >= MIN) jobs.push([k, room, list]);
   } else {
@@ -758,7 +803,7 @@ async function main() {
 
   const { chromium } = require("playwright");
   const browser = await chromium.launch();
-  for (const [k, room, list] of jobs) await renderSet(browser, k, room, list);
+  for (const [k, room, list, scope] of jobs) await renderSet(browser, k, room, list, scope);
   await browser.close();
 }
 
