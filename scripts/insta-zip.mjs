@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 인스타그램 캐러셀 카드 생성기 — "OOO아파트 Zip · 주방편/거실편"
+// 인스타그램 캐러셀 카드 생성기 — "OOO아파트 Zip · 주방편/거실편" (Liquid Glass 스타일)
 //
 // 같은 단지에서 시공한 여러 현장의 같은 공간(주방/거실…)을 한 세트로 묶어
 // 1080×1350(4:5) JPG 카드로 렌더한다. 사진·자재 정보는 src/lib/seed.ts(노션 동기화본)만 읽는다.
@@ -125,7 +125,7 @@ function specLines(p, room) {
   return lines;
 }
 
-// ── 템플릿 (Apple 톤: 가운데 정렬 · 굵은 헤드라인 · 넓은 여백 · 둥근 타일) ──
+// ── 템플릿 (Liquid Glass: 사진 위에 뜬 반투명 유리 패널 · 가장자리 굴절 · 림 라이트) ──
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const img = (u) => pathToFileURL(path.join(ROOT, "public", u)).href;
 // CSS mask 는 file:// 을 못 읽어서 data URI 로 넣는다
@@ -145,7 +145,8 @@ function headlineOf(h, room) {
     const door = (m["가구재"] ?? []).filter((s) => !/하이막스|칸스톤|세라믹|인조|스톤/.test(s)).map((s) => parseMat(s).color);
     if (door.length) return door.slice(0, 2).join(" & ");
   } else if (m["마루"]?.[0]) {
-    return `${parseMat(m["마루"][0]).color} 마루`;
+    const color = parseMat(m["마루"][0]).color.replace(/^[A-Z]{1,4}\d[\w-]*\s*/, ""); // "NR32-4968 빅타일 샌드" → "빅타일 샌드"
+    return `${color} 마루`;
   }
   return `${pyKo(h)} ${room}`;
 }
@@ -174,34 +175,60 @@ html,body{width:${W}px;height:${H}px;overflow:hidden}
 body{background:${C.paper};color:${C.ink};font-family:"Pretendard Variable",-apple-system,sans-serif;-webkit-font-smoothing:antialiased;word-break:keep-all;letter-spacing:-.01em}
 .card{position:relative;width:${W}px;height:${H}px;overflow:hidden}
 .ph{display:block;width:100%;height:100%;object-fit:cover}
-.tile{border-radius:32px;overflow:hidden;min-height:0;min-width:0;background:${C.surface}}
-.eyebrow{font-size:28px;font-weight:600;color:${C.wood};letter-spacing:-.01em}
+.full{position:absolute;inset:0}
+/* 앰비언트 — 사진을 크게 흐려 배경을 채운다 */
+.amb{position:absolute;inset:-160px;width:calc(100% + 320px);height:calc(100% + 320px);object-fit:cover;filter:blur(60px) saturate(1.25) brightness(1.04)}
+.amb-veil{position:absolute;inset:0;background:linear-gradient(180deg,rgba(250,248,243,.28),rgba(250,248,243,.12))}
+.tile{position:absolute;border-radius:40px;overflow:hidden;box-shadow:0 18px 40px -18px rgba(26,23,20,.35)}
+
+/* Liquid Glass — 굴절(backdrop SVG 필터, JS가 주입) + 틴트 + 림 라이트 + 스페큘러 */
+.lg{position:absolute;border-radius:48px;isolation:isolate;
+  background:linear-gradient(180deg,rgba(255,255,255,.30),rgba(250,248,243,.16));
+  backdrop-filter:blur(14px) saturate(1.7);
+  box-shadow:0 30px 70px -20px rgba(26,23,20,.38),0 4px 14px rgba(26,23,20,.10),
+             inset 0 1.5px 1px rgba(255,255,255,.95),inset 0 -1px 1px rgba(255,255,255,.35),
+             inset 0 0 24px rgba(255,255,255,.22)}
+.lg::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.6px;pointer-events:none;z-index:0;
+  background:linear-gradient(140deg,rgba(255,255,255,1) 0%,rgba(255,255,255,.25) 22%,rgba(255,255,255,0) 45%,rgba(255,255,255,.05) 62%,rgba(255,255,255,.55) 88%,rgba(255,255,255,.9) 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.lg::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;
+  background:radial-gradient(90% 55% at 18% -5%,rgba(255,255,255,.38),rgba(255,255,255,0) 62%),
+             radial-gradient(60% 40% at 92% 108%,rgba(255,255,255,.18),rgba(255,255,255,0) 70%)}
+.lg>*{position:relative;z-index:1}
+.lg.frost{background:linear-gradient(180deg,rgba(252,250,246,.62),rgba(250,248,243,.46))}
+.pill{border-radius:999px}
+.lg.pill{display:flex;align-items:center;justify-content:center;font-weight:600;letter-spacing:-.01em;color:${C.ink}}
+
+.eyebrow{font-size:26px;font-weight:600;color:${C.woodDk};letter-spacing:-.01em}
 .h1{font-weight:700;letter-spacing:-.035em;line-height:1.08}
 .sub{font-weight:500;color:${C.mute};letter-spacing:-.015em}
 .grad{background:linear-gradient(100deg,#C3A87F 0%,#9C7C52 55%,#7E6340 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .center{text-align:center}
-.glass{background:rgba(250,248,243,.72);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);color:${C.ink};border-radius:999px;font-weight:600;letter-spacing:-.01em}
 .sym{display:inline-block;background:currentColor;-webkit-mask:url("${SYMBOL}") center/contain no-repeat;mask:url("${SYMBOL}") center/contain no-repeat}
-.link{color:${C.woodDk};font-weight:500}
+.link{color:${C.woodDk};font-weight:600}
 `;
 }
 
 const page = (body) => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>${css()}</style></head><body>${body}</body></html>`;
 const sizesOf = (homes) => [...new Set(homes.map(pyOf))].sort((a, b) => a - b);
+const ambient = (u) => `<img class="amb" src="${img(u)}"><div class="amb-veil"></div>`;
+const symBtn = (pos, size = 84) => `<div class="lg pill" style="${pos};width:${size}px;height:${size}px;color:${C.ink}"><span class="sym" style="width:${Math.round(size * 0.42)}px;height:${Math.round(size * 0.42)}px"></span></div>`;
+
 
 function coverCard({ name, room, homes }) {
   const sizes = sizesOf(homes);
+  const bg = homes[0].hero;
   return page(`
 <div class="card">
-  <div class="center" style="position:absolute;left:60px;right:60px;top:96px">
-    <div class="eyebrow">아파트 모음집 · ${esc(room)}편</div>
-    <div class="h1" style="margin-top:22px;font-size:${name.length > 7 ? 100 : 112}px">${esc(name)}<br><span class="grad">Zip.</span></div>
-    <div class="sub" style="margin-top:26px;font-size:34px">같은 구조, ${homes.length}개의 다른 ${esc(room)}.</div>
-  </div>
-  <div class="tile" style="position:absolute;left:48px;right:48px;top:520px;bottom:48px">
-    <img class="ph" src="${img(homes[0].hero.imageUrl)}">
-    <div class="glass" style="position:absolute;left:28px;bottom:28px;padding:14px 24px;font-size:24px">${sizes.join(" · ")}평</div>
-    <div style="position:absolute;right:28px;bottom:28px;width:64px;height:64px;border-radius:50%;background:rgba(250,248,243,.72);backdrop-filter:blur(18px);display:flex;align-items:center;justify-content:center;color:${C.ink}"><span class="sym" style="width:30px;height:30px"></span></div>
+  <img class="ph full" src="${img(bg.imageUrl)}">
+  <div class="lg pill" style="left:40px;top:40px;height:72px;padding:0 32px;font-size:25px">아파트 모음집 · ${esc(room)}편</div>
+  ${symBtn("right:40px;top:34px")}
+  <div class="lg frost center" style="left:40px;right:40px;bottom:40px;padding:58px 48px 54px">
+    <div class="h1" style="font-size:${name.length > 7 ? 92 : 104}px">${esc(name)}<br><span class="grad">Zip.</span></div>
+    <div class="sub" style="margin-top:22px;font-size:32px">같은 구조, ${homes.length}개의 다른 ${esc(room)}.</div>
+    <div style="margin-top:30px;display:flex;justify-content:center;gap:12px">
+      ${sizes.map((s) => `<div style="padding:12px 26px;border-radius:999px;background:rgba(255,255,255,.55);box-shadow:inset 0 1px 0 #fff,0 2px 8px rgba(26,23,20,.08);font-size:24px;font-weight:600">${s}평</div>`).join("")}
+    </div>
   </div>
 </div>`);
 }
@@ -209,29 +236,32 @@ function coverCard({ name, room, homes }) {
 function homeCard({ room, h, i }) {
   const [a, b, c] = h.shots;
   const specs = specCols(h, room);
-  const top = 318, bottom = 200, gap = 12;
-  const areaH = H - top - bottom;
-  const bigH = c || b ? Math.round(areaH * 0.62) : areaH;
-  const photos = c
-    ? `<div class="tile" style="grid-column:1/3"><img class="ph" src="${img(a.imageUrl)}"></div>
-       <div class="tile"><img class="ph" src="${img(b.imageUrl)}"></div><div class="tile"><img class="ph" src="${img(c.imageUrl)}"></div>`
+  const M = 32, gap = 14;
+  const mainTop = M, mainH = b ? 640 : 1010;
+  const thumbTop = mainTop + mainH + gap, thumbH = 380;
+  const half = (W - M * 2 - gap) / 2;
+  const thumbs = c
+    ? `<div class="tile" style="left:${M}px;top:${thumbTop}px;width:${half}px;height:${thumbH}px"><img class="ph" src="${img(b.imageUrl)}"></div>
+       <div class="tile" style="left:${M + half + gap}px;top:${thumbTop}px;width:${half}px;height:${thumbH}px"><img class="ph" src="${img(c.imageUrl)}"></div>`
     : b
-      ? `<div class="tile" style="grid-column:1/3"><img class="ph" src="${img(a.imageUrl)}"></div><div class="tile" style="grid-column:1/3"><img class="ph" src="${img(b.imageUrl)}"></div>`
-      : `<div class="tile" style="grid-column:1/3"><img class="ph" src="${img(a.imageUrl)}"></div>`;
+      ? `<div class="tile" style="left:${M}px;right:${M}px;top:${thumbTop}px;height:${thumbH}px"><img class="ph" src="${img(b.imageUrl)}"></div>`
+      : "";
   const hl = headlineOf(h, room);
   return page(`
 <div class="card">
-  <div class="center" style="position:absolute;left:60px;right:60px;top:72px">
-    <div class="eyebrow">${pad(i)} · ${esc(pyKo(h))}</div>
-    <div class="h1" style="margin-top:16px;font-size:${hl.length > 13 ? 56 : 66}px">${esc(hl)}</div>
-    <div class="sub" style="margin-top:16px;font-size:28px">${esc(aptKo(h))} ${esc(room)}</div>
-    <div class="link" style="margin-top:12px;font-size:23px">planodesign.kr/portfolio/${h.no} ›</div>
-  </div>
-  <div style="position:absolute;left:48px;right:48px;top:${top}px;height:${areaH}px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:${b ? `${bigH}px 1fr` : "1fr"};gap:${gap}px">${photos}</div>
-  <div style="position:absolute;left:48px;right:48px;bottom:56px;height:${bottom - 96}px;display:grid;grid-template-columns:repeat(${specs.length},1fr)">
-    ${specs.map(([k, v], j) => `<div class="center" style="padding:0 18px;${j ? `border-left:1px solid ${C.line};` : ""}">
-      <div style="font-size:20px;font-weight:500;color:${C.mute}">${esc(k)}</div>
-      <div style="margin-top:10px;font-size:23px;font-weight:600;line-height:1.3">${esc(v)}</div></div>`).join("")}
+  ${ambient(a.imageUrl)}
+  <div class="tile" style="left:${M}px;right:${M}px;top:${mainTop}px;height:${mainH}px"><img class="ph" src="${img(a.imageUrl)}"></div>
+  ${thumbs}
+  <div class="lg pill" style="left:${M + 24}px;top:${M + 24}px;height:64px;padding:0 28px;font-size:25px">${pad(i)} <span style="margin:0 10px;opacity:.35">|</span> ${esc(pyKo(h))}</div>
+  ${symBtn(`right:${M + 24}px;top:${M + 24}px`, 64)}
+  <div class="lg frost" style="left:${M}px;right:${M}px;bottom:${M}px;padding:40px 44px 38px">
+    <div class="h1 center" style="font-size:${hl.length > 13 ? 50 : 58}px">${esc(hl)}</div>
+    <div class="sub center" style="margin-top:12px;font-size:25px">${esc(aptKo(h))} ${esc(room)} · <span class="link">planodesign.kr/portfolio/${h.no} ›</span></div>
+    <div style="margin-top:28px;display:grid;grid-template-columns:repeat(${specs.length},1fr);gap:12px">
+      ${specs.map(([k, v]) => `<div class="center" style="padding:16px 12px;border-radius:26px;background:rgba(255,255,255,.42);box-shadow:inset 0 1px 0 rgba(255,255,255,.9)">
+        <div style="font-size:19px;font-weight:600;color:${C.wood}">${esc(k)}</div>
+        <div style="margin-top:6px;font-size:21px;font-weight:600;line-height:1.3">${esc(v)}</div></div>`).join("")}
+    </div>
   </div>
 </div>`);
 }
@@ -241,42 +271,83 @@ function overviewCard({ name, room, homes }) {
   const cols = n <= 4 ? 2 : 3;
   const rows = Math.ceil(n / cols);
   const empty = cols * rows - n;
-  const tiles = homes.map((h, i) => `<div class="tile" style="position:relative;border-radius:24px">
-      <img class="ph" src="${img(h.hero.imageUrl)}">
-      <div class="glass" style="position:absolute;left:14px;bottom:14px;padding:8px 16px;font-size:19px">${pad(i + 1)} · ${esc(pyKo(h))}</div></div>`).join("");
-  const filler = empty
-    ? `<div class="tile" style="grid-column:span ${empty};border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:${C.wood}">
-        <span class="sym" style="width:64px;height:64px"></span>
-        <div style="font-size:21px;font-weight:600;color:${C.mute}">planodesign.kr</div></div>`
-    : "";
+  const M = 32, gap = 12, top = 250;
+  const tw = (W - M * 2 - gap * (cols - 1)) / cols, th = (H - top - M - gap * (rows - 1)) / rows;
+  const at = (k) => ({ x: M + (k % cols) * (tw + gap), y: top + Math.floor(k / cols) * (th + gap) });
+  const tiles = homes.map((h, k) => { const { x, y } = at(k); return `
+    <div class="tile" style="left:${x}px;top:${y}px;width:${tw}px;height:${th}px;border-radius:30px"><img class="ph" src="${img(h.hero.imageUrl)}"></div>
+    <div class="lg pill" style="left:${x + 14}px;top:${y + th - 58}px;height:44px;padding:0 18px;font-size:19px">${pad(k + 1)} · ${esc(pyKo(h))}</div>`; }).join("");
+  const f = at(n);
+  const filler = empty ? `<div class="lg frost" style="left:${f.x}px;top:${f.y}px;width:${tw * empty + gap * (empty - 1)}px;height:${th}px;border-radius:30px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:${C.wood}">
+      <span class="sym" style="width:60px;height:60px"></span><div style="font-size:21px;font-weight:600;color:${C.mute}">planodesign.kr</div></div>` : "";
   return page(`
 <div class="card">
-  <div class="center" style="position:absolute;left:60px;right:60px;top:96px">
+  ${ambient(homes[0].hero.imageUrl)}
+  ${tiles}${filler}
+  <div class="lg frost center" style="left:${M}px;right:${M}px;top:${M}px;padding:40px 40px 38px">
     <div class="eyebrow">${esc(name)}</div>
-    <div class="h1" style="margin-top:18px;font-size:76px">한눈에 보는<br>${n}개의 ${esc(room)}.</div>
-    <div class="sub" style="margin-top:22px;font-size:30px">구조는 같아도, 마감이 공간을 바꿉니다.</div>
+    <div class="h1" style="margin-top:12px;font-size:64px">한눈에 보는 ${n}개의 ${esc(room)}.</div>
+    <div class="sub" style="margin-top:14px;font-size:26px">구조는 같아도, 마감이 공간을 바꿉니다.</div>
   </div>
-  <div style="position:absolute;left:48px;right:48px;top:480px;bottom:48px;display:grid;grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr);gap:12px">${tiles}${filler}</div>
 </div>`);
 }
 
 function outroCard({ room, homes }) {
-  const last = homes[homes.length - 1];
-  const bg = (last.shots[1] ?? last.hero).imageUrl;
+  const bg = homes[homes.length - 1].hero;
   return page(`
 <div class="card">
-  <div class="center" style="position:absolute;left:60px;right:60px;top:110px;color:${C.ink}">
-    <span class="sym" style="width:72px;height:72px;color:${C.wood}"></span>
-    <div class="h1" style="margin-top:30px;font-size:80px">우리 집 ${esc(room)}도,<br><span class="grad">플라노답게.</span></div>
-    <div class="sub" style="margin-top:26px;font-size:30px;line-height:1.5">평형별 시공 사례와 자재 정보는<br>홈페이지 포트폴리오에서 모두 볼 수 있어요.</div>
-    <div style="margin-top:44px;display:flex;justify-content:center;align-items:center;gap:36px">
-      <div style="background:${C.ink};color:${C.paper};border-radius:999px;padding:22px 44px;font-size:27px;font-weight:600">상담 신청하기</div>
-      <div class="link" style="font-size:27px;font-weight:600">포트폴리오 보기 ›</div>
+  <img class="ph full" src="${img(bg.imageUrl)}">
+  <div class="lg frost center" style="left:48px;right:48px;top:50%;transform:translateY(-50%);padding:64px 48px 56px">
+    <span class="sym" style="width:68px;height:68px;color:${C.wood}"></span>
+    <div class="h1" style="margin-top:26px;font-size:76px">우리 집 ${esc(room)}도,<br><span class="grad">플라노답게.</span></div>
+    <div class="sub" style="margin-top:24px;font-size:28px;line-height:1.5">평형별 시공 사례와 자재 정보는<br>홈페이지 포트폴리오에서 모두 볼 수 있어요.</div>
+    <div style="margin-top:42px;display:flex;justify-content:center;align-items:center;gap:16px">
+      <div style="background:${C.ink};color:${C.paper};border-radius:999px;padding:24px 46px;font-size:27px;font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 10px 24px -8px rgba(26,23,20,.5)">상담 신청하기</div>
+      <div style="border-radius:999px;padding:24px 40px;font-size:27px;font-weight:600;color:${C.woodDk};background:rgba(255,255,255,.55);box-shadow:inset 0 1px 0 #fff,0 6px 18px -8px rgba(26,23,20,.3)">포트폴리오 보기 ›</div>
     </div>
     <div style="margin-top:22px;font-size:21px;color:${C.mute}">프로필 링크에서 바로 연결됩니다</div>
   </div>
-  <div class="tile" style="position:absolute;left:48px;right:48px;top:740px;bottom:48px"><img class="ph" src="${img(bg)}"></div>
 </div>`);
+}
+
+/** 브라우저에서 실행 — .lg 마다 둥근 사각형 가장자리 굴절 맵을 만들어 backdrop SVG 필터로 건다 */
+function applyLiquidGlass() {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("width", "0"); svg.setAttribute("height", "0"); svg.style.position = "absolute";
+  document.body.appendChild(svg);
+  document.querySelectorAll(".lg").forEach((el, idx) => {
+    const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
+    const r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2);
+    const band = Math.max(8, Math.min(r * 0.9, 46, w / 2, h / 2));
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    const ctx = cv.getContext("2d"); const im = ctx.createImageData(w, h); const d = im.data;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const px = x + 0.5 - w / 2, py = y + 0.5 - h / 2;
+      const qx = Math.abs(px) - (w / 2 - r), qy = Math.abs(py) - (h / 2 - r);
+      const ox = Math.max(qx, 0), oy = Math.max(qy, 0);
+      const dist = -(Math.hypot(ox, oy) + Math.min(Math.max(qx, qy), 0) - r); // 가장자리까지 거리(안쪽 +)
+      let dx = 0, dy = 0;
+      if (dist < band) {
+        let nx, ny;
+        if (qx > 0 && qy > 0) { const l = Math.hypot(ox, oy) || 1; nx = (ox / l) * Math.sign(px); ny = (oy / l) * Math.sign(py); }
+        else if (qx > qy) { nx = Math.sign(px); ny = 0; } else { nx = 0; ny = Math.sign(py); }
+        const t = 1 - Math.max(dist, 0) / band; const m = t * t * (3 - 2 * t); // smoothstep — 가장자리로 갈수록 강하게 휜다
+        dx = -nx * m; dy = -ny * m;
+      }
+      const k = (y * w + x) * 4; d[k] = 128 + dx * 127; d[k + 1] = 128 + dy * 127; d[k + 2] = 128; d[k + 3] = 255;
+    }
+    ctx.putImageData(im, 0, 0);
+    const id = `lg${idx}`;
+    const blur = el.classList.contains("frost") ? 16 : 7;
+    const scale = Math.min(band * 1.6, 70);
+    svg.insertAdjacentHTML("beforeend", `<filter id="${id}" x="0" y="0" width="${w}" height="${h}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feImage href="${cv.toDataURL()}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="map"/>
+      <feGaussianBlur in="SourceGraphic" stdDeviation="${blur}" edgeMode="duplicate" result="b"/>
+      <feDisplacementMap in="b" in2="map" scale="${scale}" xChannelSelector="R" yChannelSelector="G" result="r"/>
+      <feColorMatrix in="r" type="saturate" values="1.6"/></filter>`);
+    el.style.backdropFilter = `url(#${id})`;
+  });
 }
 
 function captionText({ name, room, homes }) {
@@ -323,6 +394,8 @@ async function renderSet(browser, name, room, list) {
     fs.writeFileSync(f, html);
     await pg.goto(pathToFileURL(f).href, { waitUntil: "networkidle" });
     await pg.evaluate(() => document.fonts.ready);
+    await pg.evaluate(applyLiquidGlass);
+    await pg.waitForTimeout(150);
     await pg.screenshot({ path: path.join(dir, `${String(idx + 1).padStart(2, "0")}.jpg`), type: "jpeg", quality: 92 });
   }
   await pg.close();
