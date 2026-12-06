@@ -12,6 +12,7 @@
 // 현장 제외: --skip=59        (예: 사진이 다른 현장과 중복된 경우)
 // 스타일: --style=glass(기본, Liquid Glass) | photo(풀블리드 사진) | versus(A vs B 비교) | palette(컬러 팔레트)
 //        | zip(레퍼런스형: 사진 2장 위아래 + 작은 라벨) | mua(사진 커버 + 흰 제목·태그 칩 + 명조 인용 카드). 공간에 '거실주방' 을 주면 한 집당 위 거실·아래 주방(zip 전용)
+// 헤드라인: scripts/insta-notes.json (현장 no별 한 줄 소개) 우선, 없으면 마감재 컬러
 // 동네 단위: --region=흑석 [주방] [거실]  → "흑석 아파트" 한 세트(단지명이 흑석으로 시작 + REGION_ALIASES)
 // 사진 교체: --pick=64:3,15:2  → 현장 64 는 해당 공간 3번째 사진을 메인으로
 // 요구: playwright(require 가능해야 함). 폰트 오프라인 사용 시 PRETENDARD_WOFF2=/path/PretendardVariable.woff2
@@ -160,8 +161,12 @@ const pyKo = (h) => `${pyOf(h)}평`;
 const aptKo = (h) => h.apartment.normalize("NFC").replace(/아파트/g, "").replace(/\s+/g, " ").replace(/(\d+)\s*py/i, "$1평").trim();
 const pad = (n) => String(n).padStart(2, "0");
 
-/** 카드 헤드라인 — 그 집의 대표 마감 컬러 (주방=도어, 거실=마루) */
-function headlineOf(h, room) {
+/** 카드 헤드라인 — scripts/insta-notes.json 의 한 줄 소개가 우선, 없으면 대표 마감 컬러 */
+const NOTES = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts/insta-notes.json"), "utf8"));
+const headlineOf = (h, room) => NOTES[h.no]?.[room] ?? matHeadline(h, room);
+
+/** 대표 마감 컬러 (주방=도어, 거실=마루) */
+function matHeadline(h, room) {
   const m = h.materials ?? {};
   if (room === "주방") {
     const door = (m["가구재"] ?? []).filter((s) => !/하이막스|칸스톤|세라믹|인조|스톤/.test(s)).map((s) => parseMat(s).color);
@@ -710,6 +715,7 @@ function captionMua({ name, room, homes, scope }) {
     ? [...new Set(homes.map((h) => complexKey(h.apartment)))].map((k) => `#${k}`).join(" ")
     : `#${name.replace(/\s/g, "")} #${name.replace(/\s/g, "")}인테리어`;
   const lines = homes.map((h, i) => `${pad(i + 1)}  ${aptKo(h)} — ${headlineOf(h, room)}`);
+  const mats = homes.map((h, i) => `${pad(i + 1)}  ${matHeadline(h, room)}`);
   return `[${name} ${room} 인테리어 ZIP]
 
 같은 ${region ? "동네" : "단지"} 안에서 ${homes.length}개의 ${room}이 모두 다르게 완성됐습니다.
@@ -719,6 +725,9 @@ ${lines.join("\n")}
 
 저장해두고 우리 집 공사 때 꺼내보세요.
 상담 신청은 프로필 링크에서.
+
+사용 자재 (${room === "주방" ? "도어 컬러" : "마루"})
+${mats.join("\n")}
 
 ${region ? `#${name.replace(/\s/g, "")} #${name.split(" ")[0]}동인테리어 ` : ""}${tags} #아파트인테리어 #${room}인테리어 #플라노디자인 #planodesign #인테리어시공 #리모델링
 `;
