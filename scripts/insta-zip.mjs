@@ -13,6 +13,7 @@
 // 스타일: --style=glass(기본, Liquid Glass) | photo(풀블리드 사진) | versus(A vs B 비교) | palette(컬러 팔레트)
 //        | zip(레퍼런스형: 사진 2장 위아래 + 작은 라벨) | mua(사진 커버 + 흰 제목·태그 칩 + 명조 인용 카드). 공간에 '거실주방' 을 주면 한 집당 위 거실·아래 주방(zip 전용)
 // 헤드라인: scripts/insta-notes.json (현장 no별 한 줄 소개) 우선, 없으면 마감재 컬러
+// 정보형 게시물: --style=mua --post  → scripts/insta-posts/<단지>-<공간>.json 의 포인트·가이드 카드 + 카드별 2줄 설명
 // 동네 단위: --region=흑석 [주방] [거실]  → "흑석 아파트" 한 세트(단지명이 흑석으로 시작 + REGION_ALIASES)
 // 사진 교체: --pick=64:3,15:2  → 현장 64 는 해당 공간 3번째 사진을 메인으로
 // 요구: playwright(require 가능해야 함). 폰트 오프라인 사용 시 PRETENDARD_WOFF2=/path/PretendardVariable.woff2
@@ -666,6 +667,14 @@ const muaCss = `<style>
 const muaPage = (body) => page(muaCss + body);
 const BRAND = "PLANO DESIGN";
 
+const muaHead = (name, tag) => `
+  <div style="position:absolute;left:64px;right:64px;top:60px;display:flex;justify-content:space-between;font-size:18px;letter-spacing:.2em;color:${C.mute}">
+    <span>${tag}</span><span>${esc(name)}</span></div>
+  <div style="position:absolute;left:64px;right:64px;top:104px;height:1px;background:rgba(110,101,90,.25)"></div>`;
+const muaFoot = () => `
+  <div style="position:absolute;left:64px;right:64px;bottom:72px;display:flex;justify-content:space-between;align-items:center;font-size:19px;color:${C.mute}">
+    <span style="font-weight:700;letter-spacing:.04em">${BRAND}</span><span>넘겨서 보기 ›</span></div>`;
+
 const muaStyle = {
   cover: ({ name, room, homes }) => muaPage(`
 <div class="card">
@@ -686,19 +695,61 @@ const muaStyle = {
     <div style="margin-top:18px;font-size:70px;font-weight:500;line-height:1.5;letter-spacing:-.02em">같은 ${scope === "region" ? "동네" : "단지"} 안에서<br>${homes.length}개의 ${esc(room)}이<br>모두 다르게 완성됐습니다.</div>
   </div>
   <div style="position:absolute;left:64px;right:64px;bottom:150px;height:1px;background:rgba(110,101,90,.25)"></div>
-  <div class="serif" style="position:absolute;left:64px;bottom:186px;font-size:24px;line-height:1.6;color:${C.mute}">${scope === "region" ? `${new Set(homes.map((h) => complexKey(h.apartment))).size}개 단지, ${sizesOf(homes)[0]}평부터 ${sizesOf(homes).at(-1)}평까지.<br>마감재와 컬러가 공간의 인상을 바꿉니다.` : "구조는 같아도 마감재와 컬러가<br>공간의 인상을 바꿉니다."}</div>
+  <div class="serif" style="position:absolute;left:64px;bottom:186px;font-size:24px;line-height:1.6;color:${C.mute}">${scope === "region" ? `${new Set(homes.map((h) => complexKey(h.apartment))).size}개 단지, ${sizesOf(homes)[0]}평부터 ${sizesOf(homes).at(-1)}평까지.<br>마감재와 컬러가 공간의 인상을 바꿉니다.` : sizesOf(homes).length > 1 ? `${sizesOf(homes)[0]}평부터 ${sizesOf(homes).at(-1)}평까지,<br>마감재와 조명이 공간의 인상을 바꿉니다.` : "구조는 같아도 마감재와 컬러가<br>공간의 인상을 바꿉니다."}</div>
   <div style="position:absolute;left:64px;right:64px;bottom:72px;display:flex;justify-content:space-between;align-items:center;font-size:19px;color:${C.mute}">
     <span style="font-weight:700;letter-spacing:.04em">${BRAND}</span><span>넘겨서 보기 ›</span></div>
 </div>`),
-  home: ({ room, h }) => muaPage(`
+  home: ({ room, h, post, i }) => muaPage(`
 <div class="card">
-  <img class="ph full" src="${img(h.hero.imageUrl)}"><div class="mshade"></div>
+  <img class="ph full" src="${img(h.hero.imageUrl)}"><div class="mshade"${post ? ' style="background:linear-gradient(180deg,rgba(0,0,0,.18) 0%,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 42%,rgba(0,0,0,.62) 100%)"' : ""}></div>
   <div class="mb">${BRAND}</div>
-  <div style="position:absolute;left:56px;right:56px;bottom:150px">
-    <div class="mh" style="font-size:58px">${esc(aptKo(h))}<br>${esc(headlineOf(h, room))}</div>
+  ${post ? `<div style="position:absolute;right:56px;top:46px;font-size:22px;font-weight:600;color:#fff;text-shadow:0 1px 12px rgba(0,0,0,.25)">${pad(i + 1)}</div>` : ""}
+  <div style="position:absolute;left:56px;right:56px;bottom:${post ? 110 : 150}px">
+    <div class="mh" style="font-size:58px">${post ? esc(headlineOf(h, room)) : `${esc(aptKo(h))}<br>${esc(headlineOf(h, room))}`}</div>
+    ${post && NOTES[h.no]?.[`${room}설명`] ? `<div style="margin-top:22px;font-size:27px;line-height:1.6;color:rgba(255,255,255,.92);text-shadow:0 1px 14px rgba(0,0,0,.3)">${NOTES[h.no][`${room}설명`]}</div>` : ""}
     <div class="chip">#${esc(pyKo(h))} ${esc(room)}</div>
   </div>
 </div>`),
+  /** 정보 카드 — 포인트 3가지 */
+  points: ({ name, post }) => muaPage(`
+<div class="card" style="background:#E8DECF">
+  ${muaHead(name, "POINT")}
+  <div class="serif" style="position:absolute;left:64px;right:64px;top:190px;font-size:56px;font-weight:500;line-height:1.42;letter-spacing:-.02em;color:${C.ink}">${post.points.title}</div>
+  <div style="position:absolute;left:64px;right:64px;top:450px">
+    ${post.points.items.map((it, k) => `
+    <div style="display:flex;gap:34px;padding:38px 0;border-top:1px solid rgba(110,101,90,.25)">
+      <div style="width:64px;font-size:30px;font-weight:600;color:${C.wood}">${pad(k + 1)}</div>
+      <div style="flex:1"><div style="font-size:34px;font-weight:700;color:${C.ink}">${esc(it.t)}</div>
+        <div style="margin-top:14px;font-size:25px;line-height:1.65;color:#4A433B">${it.b}</div></div>
+    </div>`).join("")}
+  </div>
+  ${muaFoot()}
+</div>`),
+  /** 정보 카드 — 고르는 법(사례 사진 썸네일 포함) */
+  guide: ({ name, homes, post }) => {
+    const byNo = new Map(homes.map((h, i) => [h.no, { h, i }]));
+    return muaPage(`
+<div class="card" style="background:#E8DECF">
+  ${muaHead(name, "GUIDE")}
+  <div class="serif" style="position:absolute;left:64px;right:64px;top:190px;font-size:56px;font-weight:500;line-height:1.42;letter-spacing:-.02em;color:${C.ink}">${post.guide.title}</div>
+  <div style="position:absolute;left:64px;right:64px;top:450px">
+    ${post.guide.items.map((it) => {
+      const refs = it.refs.map((n) => byNo.get(n)).filter(Boolean);
+      return `
+    <div style="display:flex;gap:30px;padding:30px 0;border-top:1px solid rgba(110,101,90,.25)">
+      <img src="${img(refs[0].h.hero.imageUrl)}" style="width:170px;height:170px;object-fit:cover;object-position:50% 85%;flex:none">
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;align-items:baseline;gap:14px"><span style="font-size:32px;font-weight:700;color:${C.ink}">${esc(it.t)}</span>
+          <span style="font-size:21px;color:${C.wood};font-weight:600">${refs.map((r) => pad(r.i + 1)).join(" · ")}</span></div>
+        <div style="margin-top:6px;font-size:21px;color:${C.mute}">${esc(it.sub)}</div>
+        <div style="margin-top:12px;font-size:23px;line-height:1.6;color:#4A433B">${it.b}</div>
+      </div>
+    </div>`;
+    }).join("")}
+  </div>
+  ${muaFoot()}
+</div>`);
+  },
   outro: ({ room, homes, scope }) => muaPage(`
 <div class="card">
   <img class="ph full" src="${img(homes[homes.length - 1].hero.imageUrl)}"><div class="full" style="background:rgba(26,23,20,.22)"></div>
@@ -733,7 +784,37 @@ ${region ? `#${name.replace(/\s/g, "")} #${name.split(" ")[0]}동인테리어 ` 
 `;
 }
 
-STYLES.mua = (ctx) => [muaStyle.cover(ctx), muaStyle.intro(ctx), ...ctx.homes.map((h) => muaStyle.home({ room: ctx.room, h })), muaStyle.outro(ctx)];
+STYLES.mua = (ctx) => {
+  const homes = ctx.homes.map((h, i) => muaStyle.home({ room: ctx.room, h, i, post: ctx.post }));
+  return ctx.post
+    ? [muaStyle.cover(ctx), muaStyle.intro(ctx), muaStyle.points(ctx), ...homes, muaStyle.guide(ctx), muaStyle.outro(ctx)]
+    : [muaStyle.cover(ctx), muaStyle.intro(ctx), ...homes, muaStyle.outro(ctx)];
+};
+
+/** 정보형 게시물 캡션 — 카드 내용을 글로 풀어서 */
+function captionPost({ name, room, homes, post }) {
+  const strip = (s) => s.replace(/<br>/g, " ");
+  const nameTag = name.replace(/\s/g, "");
+  const m = (h, k) => (h.materials?.[k]?.[0] ? parseMat(h.materials[k][0]).color.replace(/^[A-Z]{1,4}\d[\w-]*\s*/, "") : "");
+  return `[${name} ${room} 인테리어 ZIP]
+
+같은 단지, 같은 평형이라도 ${room}은 이렇게 달라집니다.
+플라노디자인이 ${name}에서 시공한 ${room} ${homes.length}곳을 모았어요.
+
+${strip(post.points.title)}
+${post.points.items.map((it, k) => `${k + 1}. ${it.t} — ${strip(it.b)}`).join("\n")}
+
+${strip(post.guide.title)}
+${post.guide.items.map((it) => `· ${it.t}(${it.sub}) — ${strip(it.b)}`).join("\n")}
+
+${homes.map((h, i) => `${pad(i + 1)}  ${pyKo(h)} — ${headlineOf(h, room)}\n    마루 ${m(h, "마루")} · 벽지 ${m(h, "도배")}`).join("\n")}
+
+저장해두고 우리 집 공사 때 꺼내보세요.
+상담 신청은 프로필 링크에서.
+
+#${nameTag} #${nameTag}인테리어 #${nameTag}${room} ${/^(흑석|명수대)/.test(name) ? "#흑석동인테리어 " : ""}#아파트인테리어 #${room}인테리어 #마루 #회벽벽지 #간접조명 #플라노디자인 #planodesign #리모델링
+`;
+}
 
 // ── 렌더 ──────────────────────────────────────────────
 async function renderSet(browser, name, room, list, scope = "complex") {
@@ -753,11 +834,14 @@ async function renderSet(browser, name, room, list, scope = "complex") {
   if (!STYLES[style]) throw new Error(`--style 은 ${Object.keys(STYLES).join(" | ")} 중 하나`);
   if (room === "거실주방" && style !== "zip") throw new Error("거실주방 은 --style=zip 에서만 지원");
   const folder = `${room === "거실주방" ? "거실·주방" : room}편`;
-  const dir = path.join(OUT, name, style === "glass" ? folder : `${folder}-${style}`);
+  const dir = path.join(OUT, name, style === "glass" ? folder : `${folder}-${style}${flags.post ? "-post" : ""}`);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
 
-  const cards = STYLES[style]({ name, room, homes, scope });
+  const postFile = path.join(ROOT, "scripts/insta-posts", `${name}-${room}.json`);
+  const post = flags.post ? JSON.parse(fs.readFileSync(postFile, "utf8")) : null;
+  if (post && style !== "mua") throw new Error("--post 는 --style=mua 에서만 지원");
+  const cards = STYLES[style]({ name, room, homes, scope, post });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "insta-"));
   const pg = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   for (const [idx, html] of cards.entries()) {
@@ -772,7 +856,7 @@ async function renderSet(browser, name, room, list, scope = "complex") {
   }
   await pg.close();
   fs.rmSync(tmp, { recursive: true, force: true });
-  fs.writeFileSync(path.join(dir, "caption.txt"), (style === "zip" ? captionZip : style === "mua" ? captionMua : captionText)({ name, room, homes, scope }));
+  fs.writeFileSync(path.join(dir, "caption.txt"), (style === "zip" ? captionZip : post ? captionPost : style === "mua" ? captionMua : captionText)({ name, room, homes, scope, post }));
   console.log(`✓ ${name} Zip · ${room}편 — ${cards.length}장 → ${path.relative(ROOT, dir)}`);
 }
 
