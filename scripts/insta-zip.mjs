@@ -807,6 +807,14 @@ function captionPost({ name, room, homes, post }) {
   const c = post.caption;
   const nameTag = name.replace(/\s/g, "");
   const m = (h, k) => (h.materials?.[k]?.[0] ? parseMat(h.materials[k][0]).color.replace(/^[A-Z]{1,4}\d[\w-]*\s*/, "") : "");
+  const TOP = /하이막스|칸스톤|세라믹|인조|스톤/;
+  const spec = (h) => {
+    if (room !== "주방") return `${m(h, "마루")} 마루 · ${m(h, "도배")}`;
+    const furn = h.materials?.["가구재"] ?? [];
+    const door = furn.filter((x) => !TOP.test(x)).map((x) => parseMat(x).color).join("·");
+    const top = furn.filter((x) => TOP.test(x)).map((x) => parseMat(x).color)[0];
+    return `도어 ${door}${top ? ` · 상판 ${top}` : ""}`;
+  };
   return `${c.hook}
 
 ${c.lead}
@@ -814,15 +822,15 @@ ${c.lead}
 [이번에 비교한 세 가지]
 ${c.points.map((t, k) => `${k + 1}. ${t}`).join("\n")}
 
-[바닥 톤 고르는 법]
+[${c.guideTitle}]
 ${c.guide.map((t) => `· ${t}`).join("\n")}
 
 [현장별 마감재]
-${homes.map((h, i) => `${pad(i + 1)}  ${pyKo(h)} · ${m(h, "마루")} 마루 · ${m(h, "도배")}`).join("\n")}
+${homes.map((h, i) => `${pad(i + 1)}  ${pyKo(h)} · ${spec(h)}`).join("\n")}
 
 ${c.close}
 
-#${nameTag} #${nameTag}인테리어 #${nameTag}${room} ${/^(흑석|명수대)/.test(name) ? "#흑석동인테리어 " : ""}#아파트인테리어 #${room}인테리어 #마루 #회벽벽지 #간접조명 #플라노디자인 #planodesign #리모델링
+#${nameTag} #${nameTag}인테리어 #${nameTag}${room} ${/^(흑석|명수대)/.test(name) ? "#흑석동인테리어 " : ""}#아파트인테리어 ${c.tags ?? `#${room}인테리어`} #플라노디자인 #planodesign #리모델링
 `;
 }
 
@@ -838,7 +846,8 @@ async function renderSet(browser, name, room, list, scope = "complex") {
     const ls = p.roomImgs.filter((i) => (i.width ?? 3) >= (i.height ?? 2)); // 가로 사진 우선
     const pool = ls.length ? ls : p.roomImgs;
     const k = PICK[p.no] ? PICK[p.no] - 1 : 0;
-    const hero = p.roomImgs[k] ?? pool[0];
+    const heroUrl = post?.hero?.[p.no];
+    const hero = (heroUrl && p.roomImgs.find((i) => i.imageUrl === heroUrl)) || p.roomImgs[k] || pool[0];
     const rest = pool.filter((x) => x !== hero);
     if (p.kitchenImgs) {
       const kl = p.kitchenImgs.filter((i) => (i.width ?? 3) >= (i.height ?? 2));
