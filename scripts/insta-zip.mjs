@@ -39,6 +39,7 @@ const flags = Object.fromEntries(
 );
 const pos = argv.filter((a) => !a.startsWith("--"));
 const MIN = Number(flags.min ?? 3);
+const SCALE = Number(flags.scale ?? 4 / 3); // 1080×1350 레이아웃을 1440×1800 으로 출력(인스타 4:5 최대 해상도)
 const OUT = path.resolve(ROOT, flags.out ?? "insta");
 const SKIP = new Set(String(flags.skip ?? "").split(",").filter(Boolean).map(Number));
 const PICK = Object.fromEntries(
@@ -151,7 +152,17 @@ function specLines(p, room) {
 
 // ── 템플릿 (Liquid Glass: 사진 위에 뜬 반투명 유리 패널 · 가장자리 굴절 · 림 라이트) ──
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const img = (u) => pathToFileURL(path.join(ROOT, "public", u)).href;
+// 고화질: INSTA_HIRES_DIR 에 노션 원본(<파일 uuid>.jpg)이 있으면 사이트용 webp(최대 1600px) 대신 사용
+const HIRES = process.env.INSTA_HIRES_DIR;
+let KEYMAP;
+const img = (u) => {
+  if (HIRES) {
+    KEYMAP ??= new Map(loadSeed().flatMap((p) => p.images.map((i) => [i.imageUrl, (i.key ?? "").split("/")[2]])));
+    const f = path.join(HIRES, `${KEYMAP.get(u)}.jpg`);
+    if (fs.existsSync(f)) return pathToFileURL(f).href;
+  }
+  return pathToFileURL(path.join(ROOT, "public", u)).href;
+};
 // CSS mask 는 file:// 을 못 읽어서 data URI 로 넣는다
 const SYMBOL = `data:image/png;base64,${fs.readFileSync(path.join(ROOT, "public/brand/symbol-white.png")).toString("base64")}`;
 
@@ -676,9 +687,9 @@ const muaFoot = (right = "넘겨서 보기 ›") => `
     <span style="font-weight:700;letter-spacing:.04em">${BRAND}</span><span>${right}</span></div>`;
 
 const muaStyle = {
-  cover: ({ name, room, homes }) => muaPage(`
+  cover: ({ name, room, homes, post }) => muaPage(`
 <div class="card">
-  <img class="ph full" src="${img((homes[0].shots[1] ?? homes[0].hero).imageUrl)}"><div class="mshade"></div>
+  <img class="ph full" src="${img(((c) => c.shots[1] ?? c.hero)(homes.find((h) => h.no === post?.cover) ?? homes[0]).imageUrl)}"><div class="mshade"></div>
   <div class="mb">${BRAND}</div>
   <div style="position:absolute;left:56px;right:56px;bottom:150px">
     <div class="mh">${esc(name)}<br>${esc(room)} 인테리어 ZIP</div>
@@ -846,7 +857,7 @@ async function renderSet(browser, name, room, list, scope = "complex") {
   if (post && style !== "mua") throw new Error("--post 는 --style=mua 에서만 지원");
   const cards = STYLES[style]({ name, room, homes, scope, post });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "insta-"));
-  const pg = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+  const pg = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: SCALE });
   for (const [idx, html] of cards.entries()) {
     const f = path.join(tmp, `${idx}.html`);
     fs.writeFileSync(f, html);
@@ -855,7 +866,7 @@ async function renderSet(browser, name, room, list, scope = "complex") {
     await pg.evaluate(applyPalettes);
     await pg.evaluate(applyLiquidGlass);
     await pg.waitForTimeout(150);
-    await pg.screenshot({ path: path.join(dir, `${String(idx + 1).padStart(2, "0")}.jpg`), type: "jpeg", quality: 92 });
+    await pg.screenshot({ path: path.join(dir, `${String(idx + 1).padStart(2, "0")}.jpg`), type: "jpeg", quality: 95 });
   }
   await pg.close();
   fs.rmSync(tmp, { recursive: true, force: true });
