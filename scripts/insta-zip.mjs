@@ -671,9 +671,9 @@ const muaHead = (name, tag) => `
   <div style="position:absolute;left:64px;right:64px;top:60px;display:flex;justify-content:space-between;font-size:18px;letter-spacing:.2em;color:${C.mute}">
     <span>${tag}</span><span>${esc(name)}</span></div>
   <div style="position:absolute;left:64px;right:64px;top:104px;height:1px;background:rgba(110,101,90,.25)"></div>`;
-const muaFoot = () => `
+const muaFoot = (right = "넘겨서 보기 ›") => `
   <div style="position:absolute;left:64px;right:64px;bottom:72px;display:flex;justify-content:space-between;align-items:center;font-size:19px;color:${C.mute}">
-    <span style="font-weight:700;letter-spacing:.04em">${BRAND}</span><span>넘겨서 보기 ›</span></div>`;
+    <span style="font-weight:700;letter-spacing:.04em">${BRAND}</span><span>${right}</span></div>`;
 
 const muaStyle = {
   cover: ({ name, room, homes }) => muaPage(`
@@ -747,7 +747,7 @@ const muaStyle = {
     </div>`;
     }).join("")}
   </div>
-  ${muaFoot()}
+  ${muaFoot("상담 신청은 프로필 링크에서")}
 </div>`);
   },
   outro: ({ room, homes, scope }) => muaPage(`
@@ -787,7 +787,7 @@ ${region ? `#${name.replace(/\s/g, "")} #${name.split(" ")[0]}동인테리어 ` 
 STYLES.mua = (ctx) => {
   const homes = ctx.homes.map((h, i) => muaStyle.home({ room: ctx.room, h, i, post: ctx.post }));
   return ctx.post
-    ? [muaStyle.cover(ctx), muaStyle.intro(ctx), muaStyle.points(ctx), ...homes, muaStyle.guide(ctx), muaStyle.outro(ctx)]
+    ? [muaStyle.cover(ctx), muaStyle.points(ctx), ...homes, muaStyle.guide(ctx)]
     : [muaStyle.cover(ctx), muaStyle.intro(ctx), ...homes, muaStyle.outro(ctx)];
 };
 
@@ -818,6 +818,12 @@ ${homes.map((h, i) => `${pad(i + 1)}  ${pyKo(h)} — ${headlineOf(h, room)}\n   
 
 // ── 렌더 ──────────────────────────────────────────────
 async function renderSet(browser, name, room, list, scope = "complex") {
+  const postFile = path.join(ROOT, "scripts/insta-posts", `${name}-${room}.json`);
+  let post = flags.post ? JSON.parse(fs.readFileSync(postFile, "utf8")) : null;
+  if (post) {
+    list = list.filter((p) => !(post.skip ?? []).includes(p.no));
+    post = JSON.parse(JSON.stringify(post).replaceAll("{n}", String(list.length)));
+  }
   const homes = list.map((p) => {
     const ls = p.roomImgs.filter((i) => (i.width ?? 3) >= (i.height ?? 2)); // 가로 사진 우선
     const pool = ls.length ? ls : p.roomImgs;
@@ -838,8 +844,6 @@ async function renderSet(browser, name, room, list, scope = "complex") {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
 
-  const postFile = path.join(ROOT, "scripts/insta-posts", `${name}-${room}.json`);
-  const post = flags.post ? JSON.parse(fs.readFileSync(postFile, "utf8")) : null;
   if (post && style !== "mua") throw new Error("--post 는 --style=mua 에서만 지원");
   const cards = STYLES[style]({ name, room, homes, scope, post });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "insta-"));
