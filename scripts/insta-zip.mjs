@@ -689,7 +689,7 @@ const muaFoot = (right = "넘겨서 보기 ›") => `
 const muaStyle = {
   cover: ({ name, room, homes, post }) => muaPage(`
 <div class="card">
-  <img class="ph full" src="${img(((c) => c.shots[1] ?? c.hero)(homes.find((h) => h.no === post?.cover) ?? homes[0]).imageUrl)}"><div class="mshade"></div>
+  <img class="ph full" src="${img(typeof post?.cover === "string" ? post.cover : ((c) => c.shots[1] ?? c.hero)(homes.find((h) => h.no === post?.cover) ?? homes[0]).imageUrl)}"><div class="mshade"></div>
   <div class="mb">${BRAND}</div>
   <div style="position:absolute;left:56px;right:56px;bottom:150px">
     <div class="mh">${esc(name)}<br>${esc(room)} 인테리어 ZIP</div>
