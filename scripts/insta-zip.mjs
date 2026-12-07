@@ -791,26 +791,25 @@ STYLES.mua = (ctx) => {
     : [muaStyle.cover(ctx), muaStyle.intro(ctx), ...homes, muaStyle.outro(ctx)];
 };
 
-/** 정보형 게시물 캡션 — 카드 내용을 글로 풀어서 */
+/** 정보형 게시물 캡션 — post.caption(훅·리드·요약·마무리) + 현장별 마감재 */
 function captionPost({ name, room, homes, post }) {
-  const strip = (s) => s.replace(/<br>/g, " ");
+  const c = post.caption;
   const nameTag = name.replace(/\s/g, "");
   const m = (h, k) => (h.materials?.[k]?.[0] ? parseMat(h.materials[k][0]).color.replace(/^[A-Z]{1,4}\d[\w-]*\s*/, "") : "");
-  return `[${name} ${room} 인테리어 ZIP]
+  return `${c.hook}
 
-같은 단지, 같은 평형이라도 ${room}은 이렇게 달라집니다.
-플라노디자인이 ${name}에서 시공한 ${room} ${homes.length}곳을 모았어요.
+${c.lead}
 
-${strip(post.points.title)}
-${post.points.items.map((it, k) => `${k + 1}. ${it.t} — ${strip(it.b)}`).join("\n")}
+[이번에 비교한 세 가지]
+${c.points.map((t, k) => `${k + 1}. ${t}`).join("\n")}
 
-${strip(post.guide.title)}
-${post.guide.items.map((it) => `· ${it.t}(${it.sub}) — ${strip(it.b)}`).join("\n")}
+[바닥 톤 고르는 법]
+${c.guide.map((t) => `· ${t}`).join("\n")}
 
-${homes.map((h, i) => `${pad(i + 1)}  ${pyKo(h)} — ${headlineOf(h, room)}\n    마루 ${m(h, "마루")} · 벽지 ${m(h, "도배")}`).join("\n")}
+[현장별 마감재]
+${homes.map((h, i) => `${pad(i + 1)}  ${pyKo(h)} · ${m(h, "마루")} 마루 · ${m(h, "도배")}`).join("\n")}
 
-저장해두고 우리 집 공사 때 꺼내보세요.
-상담 신청은 프로필 링크에서.
+${c.close}
 
 #${nameTag} #${nameTag}인테리어 #${nameTag}${room} ${/^(흑석|명수대)/.test(name) ? "#흑석동인테리어 " : ""}#아파트인테리어 #${room}인테리어 #마루 #회벽벽지 #간접조명 #플라노디자인 #planodesign #리모델링
 `;
