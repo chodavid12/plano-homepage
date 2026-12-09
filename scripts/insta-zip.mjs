@@ -175,7 +175,9 @@ const pad = (n) => String(n).padStart(2, "0");
 
 /** 카드 헤드라인 — scripts/insta-notes.json 의 한 줄 소개가 우선, 없으면 대표 마감 컬러 */
 const NOTES = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts/insta-notes.json"), "utf8"));
-const headlineOf = (h, room) => NOTES[h.no]?.[room] ?? matHeadline(h, room);
+let POST_NOTES = {}; // 게시물 JSON 의 notes — 같은 현장이라도 고른 사진에 맞춰 헤드라인·설명을 덮어쓴다
+const noteOf = (h) => ({ ...NOTES[h.no], ...POST_NOTES[h.no] });
+const headlineOf = (h, room) => noteOf(h)[room] ?? matHeadline(h, room);
 
 /** 대표 마감 컬러 (주방=도어, 거실=마루) */
 function matHeadline(h, room) {
@@ -692,7 +694,7 @@ const muaStyle = {
   <img class="ph full" src="${img(typeof post?.cover === "string" ? post.cover : ((c) => c.shots[1] ?? c.hero)(homes.find((h) => h.no === post?.cover) ?? homes[0]).imageUrl)}"><div class="mshade"></div>
   <div class="mb">${BRAND}</div>
   <div style="position:absolute;left:96px;right:96px;bottom:170px">
-    <div class="mh">${esc(name)}<br>${esc(room)} 인테리어 ZIP</div>
+    <div class="mh">${post?.coverTitle ?? `${esc(name)}<br>${esc(room)} 인테리어 ZIP`}</div>
     <div class="chip">#아파트인테리어</div>
   </div>
 </div>`),
@@ -710,15 +712,15 @@ const muaStyle = {
   <div style="position:absolute;left:96px;right:96px;bottom:100px;display:flex;justify-content:space-between;align-items:center;font-size:19px;color:${C.mute}">
     <span style="font-weight:700;letter-spacing:.04em">${BRAND}</span><span>넘겨서 보기 ›</span></div>
 </div>`),
-  home: ({ room, h, post, i }) => muaPage(`
+  home: ({ room, h, post, i, scope }) => muaPage(`
 <div class="card">
   <img class="ph full" src="${img(h.hero.imageUrl)}"><div class="mshade"${post ? ' style="background:linear-gradient(180deg,rgba(0,0,0,.18) 0%,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 42%,rgba(0,0,0,.62) 100%)"' : ""}></div>
   <div class="mb">${BRAND}</div>
   ${post ? `<div style="position:absolute;right:96px;top:80px;font-size:22px;font-weight:600;color:#fff;text-shadow:0 1px 12px rgba(0,0,0,.25)">${pad(i + 1)}</div>` : ""}
   <div style="position:absolute;left:96px;right:96px;bottom:${post ? 150 : 170}px">
     <div class="mh" style="font-size:58px">${post ? esc(headlineOf(h, room)) : `${esc(aptKo(h))}<br>${esc(headlineOf(h, room))}`}</div>
-    ${post && NOTES[h.no]?.[`${room}설명`] ? `<div style="margin-top:22px;font-size:27px;line-height:1.6;color:rgba(255,255,255,.92);text-shadow:0 1px 14px rgba(0,0,0,.3)">${NOTES[h.no][`${room}설명`]}</div>` : ""}
-    <div class="chip">#${esc(pyKo(h))} ${esc(room)}</div>
+    ${post && noteOf(h)[`${room}설명`] ? `<div style="margin-top:22px;font-size:27px;line-height:1.6;color:rgba(255,255,255,.92);text-shadow:0 1px 14px rgba(0,0,0,.3)">${noteOf(h)[`${room}설명`]}</div>` : ""}
+    <div class="chip">${scope === "curated" ? esc(aptKo(h)) : `#${esc(pyKo(h))} ${esc(room)}`}</div>
   </div>
 </div>`),
   /** 정보 카드 — 포인트 3가지 */
@@ -796,14 +798,15 @@ ${region ? `#${name.replace(/\s/g, "")} #${name.split(" ")[0]}동인테리어 ` 
 }
 
 STYLES.mua = (ctx) => {
-  const homes = ctx.homes.map((h, i) => muaStyle.home({ room: ctx.room, h, i, post: ctx.post }));
+  const homes = ctx.homes.map((h, i) => muaStyle.home({ room: ctx.room, h, i, post: ctx.post, scope: ctx.scope }));
   return ctx.post
     ? [muaStyle.cover(ctx), muaStyle.points(ctx), ...homes, muaStyle.guide(ctx)]
     : [muaStyle.cover(ctx), muaStyle.intro(ctx), ...homes, muaStyle.outro(ctx)];
 };
 
 /** 정보형 게시물 캡션 — post.caption(훅·리드·요약·마무리) + 현장별 마감재 */
-function captionPost({ name, room, homes, post }) {
+function captionPost({ name, room, homes, post, scope }) {
+  const curated = scope === "curated";
   const c = post.caption;
   const nameTag = name.replace(/\s/g, "");
   const m = (h, k) => (h.materials?.[k]?.[0] ? parseMat(h.materials[k][0]).color.replace(/^[A-Z]{1,4}\d[\w-]*\s*/, "") : "");
@@ -819,18 +822,18 @@ function captionPost({ name, room, homes, post }) {
 
 ${c.lead}
 
-[이번에 비교한 세 가지]
+[${c.pointsTitle ?? "이번에 비교한 세 가지"}]
 ${c.points.map((t, k) => `${k + 1}. ${t}`).join("\n")}
 
 [${c.guideTitle}]
 ${c.guide.map((t) => `· ${t}`).join("\n")}
 
 [현장별 마감재]
-${homes.map((h, i) => `${pad(i + 1)}  ${pyKo(h)} · ${spec(h)}`).join("\n")}
+${homes.map((h, i) => `${pad(i + 1)}  ${curated ? aptKo(h) : pyKo(h)} · ${spec(h)}`).join("\n")}
 
 ${c.close}
 
-#${nameTag} #${nameTag}인테리어 #${nameTag}${room} ${/^(흑석|명수대)/.test(name) ? "#흑석동인테리어 " : ""}#아파트인테리어 ${c.tags ?? `#${room}인테리어`} #플라노디자인 #planodesign #리모델링
+${curated ? "" : `#${nameTag} #${nameTag}인테리어 #${nameTag}${room} `}${/^(흑석|명수대)/.test(name) ? "#흑석동인테리어 " : ""}#아파트인테리어 ${c.tags ?? `#${room}인테리어`} #플라노디자인 #planodesign #리모델링
 `;
 }
 
@@ -841,6 +844,7 @@ async function renderSet(browser, name, room, list, scope = "complex") {
   if (post) {
     list = list.filter((p) => !(post.skip ?? []).includes(p.no));
     post = JSON.parse(JSON.stringify(post).replaceAll("{n}", String(list.length)));
+    POST_NOTES = post.notes ?? {};
   }
   const homes = list.map((p) => {
     const ls = p.roomImgs.filter((i) => (i.width ?? 3) >= (i.height ?? 2)); // 가로 사진 우선
@@ -897,7 +901,15 @@ async function main() {
   }
 
   const jobs = [];
-  if (flags.region) {
+  if (flags.set) {
+    // 큐레이션: 단지와 상관없이 고른 현장만 — scripts/insta-posts/<이름>-<공간>.json 의 nos 순서대로 (--post 필수)
+    const name = String(flags.set);
+    const room = pos[0] ?? "주방";
+    const { nos } = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts/insta-posts", `${name}-${room}.json`), "utf8"));
+    const list = nos.map((no) => withRoom(projects.find((p) => p.no === no) ?? { images: [] }, room) ?? (() => { throw new Error(`#${no} 에 ${room} 사진이 없습니다`); })());
+    flags.post = true;
+    jobs.push([name, room, list, "curated"]);
+  } else if (flags.region) {
     const region = String(flags.region);
     for (const room of pos.length ? pos : ["주방"]) {
       const list = regionList(projects, room, region);
