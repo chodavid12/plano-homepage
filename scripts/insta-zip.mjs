@@ -669,7 +669,7 @@ STYLES.zip = (ctx) => [zipStyle.cover(ctx), ...ctx.homes.map((h) => zipStyle.hom
 // 5) MUA — 무아공간 피드 문법: 사진 커버 + 왼쪽 아래 흰 제목 + 태그 칩 / 명조 인용 카드 / 사진 위 공지 카드
 const muaCss = `<style>
 @import url("https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500;600&display=block");
-.mb{position:absolute;left:56px;top:52px;font-size:22px;font-weight:700;letter-spacing:.04em;color:#fff;text-shadow:0 1px 8px rgba(26,23,20,.25)}
+.mb{position:absolute;left:96px;top:84px;font-size:22px;font-weight:700;letter-spacing:.04em;color:#fff;text-shadow:0 1px 8px rgba(26,23,20,.25)}
 .mh{font-size:66px;font-weight:500;line-height:1.28;letter-spacing:-.03em;color:#fff;text-shadow:0 2px 18px rgba(26,23,20,.28)}
 .chip{display:inline-block;margin-top:22px;padding:7px 14px;border-radius:4px;background:rgba(40,36,32,.55);color:#fff;font-size:22px;font-weight:500;letter-spacing:-.01em}
 .serif{font-family:"Noto Serif KR",serif}
@@ -679,11 +679,11 @@ const muaPage = (body) => page(muaCss + body);
 const BRAND = "PLANO DESIGN";
 
 const muaHead = (name, tag) => `
-  <div style="position:absolute;left:64px;right:64px;top:60px;display:flex;justify-content:space-between;font-size:18px;letter-spacing:.2em;color:${C.mute}">
+  <div style="position:absolute;left:96px;right:96px;top:88px;display:flex;justify-content:space-between;font-size:18px;letter-spacing:.2em;color:${C.mute}">
     <span>${tag}</span><span>${esc(name)}</span></div>
-  <div style="position:absolute;left:64px;right:64px;top:104px;height:1px;background:rgba(110,101,90,.25)"></div>`;
+  <div style="position:absolute;left:96px;right:96px;top:132px;height:1px;background:rgba(110,101,90,.25)"></div>`;
 const muaFoot = (right = "넘겨서 보기 ›") => `
-  <div style="position:absolute;left:64px;right:64px;bottom:72px;display:flex;justify-content:space-between;align-items:center;font-size:19px;color:${C.mute}">
+  <div style="position:absolute;left:96px;right:96px;bottom:100px;display:flex;justify-content:space-between;align-items:center;font-size:19px;color:${C.mute}">
     <span style="font-weight:700;letter-spacing:.04em">${BRAND}</span><span>${right}</span></div>`;
 
 const muaStyle = {
@@ -691,31 +691,31 @@ const muaStyle = {
 <div class="card">
   <img class="ph full" src="${img(typeof post?.cover === "string" ? post.cover : ((c) => c.shots[1] ?? c.hero)(homes.find((h) => h.no === post?.cover) ?? homes[0]).imageUrl)}"><div class="mshade"></div>
   <div class="mb">${BRAND}</div>
-  <div style="position:absolute;left:56px;right:56px;bottom:150px">
+  <div style="position:absolute;left:96px;right:96px;bottom:170px">
     <div class="mh">${esc(name)}<br>${esc(room)} 인테리어 ZIP</div>
     <div class="chip">#아파트인테리어</div>
   </div>
 </div>`),
   intro: ({ name, room, homes, scope }) => muaPage(`
 <div class="card" style="background:#E8DECF">
-  <div style="position:absolute;left:64px;right:64px;top:60px;display:flex;justify-content:space-between;font-size:18px;letter-spacing:.2em;color:${C.mute}">
+  <div style="position:absolute;left:96px;right:96px;top:88px;display:flex;justify-content:space-between;font-size:18px;letter-spacing:.2em;color:${C.mute}">
     <span>APARTMENT ZIP</span><span>${esc(name)}</span></div>
-  <div style="position:absolute;left:64px;right:64px;top:64px;margin-top:40px;height:1px;background:rgba(110,101,90,.25)"></div>
-  <div class="serif" style="position:absolute;left:64px;right:64px;top:300px;color:${C.ink}">
+  <div style="position:absolute;left:96px;right:96px;top:132px;height:1px;background:rgba(110,101,90,.25)"></div>
+  <div class="serif" style="position:absolute;left:96px;right:96px;top:300px;color:${C.ink}">
     <div style="font-size:72px;line-height:1;color:${C.wood}">“</div>
     <div style="margin-top:18px;font-size:70px;font-weight:500;line-height:1.5;letter-spacing:-.02em">같은 ${scope === "region" ? "동네" : "단지"} 안에서<br>${homes.length}개의 ${esc(room)}이<br>모두 다르게 완성됐습니다.</div>
   </div>
-  <div style="position:absolute;left:64px;right:64px;bottom:150px;height:1px;background:rgba(110,101,90,.25)"></div>
-  <div class="serif" style="position:absolute;left:64px;bottom:186px;font-size:24px;line-height:1.6;color:${C.mute}">${scope === "region" ? `${new Set(homes.map((h) => complexKey(h.apartment))).size}개 단지, ${sizesOf(homes)[0]}평부터 ${sizesOf(homes).at(-1)}평까지.<br>마감재와 컬러가 공간의 인상을 바꿉니다.` : sizesOf(homes).length > 1 ? `${sizesOf(homes)[0]}평부터 ${sizesOf(homes).at(-1)}평까지,<br>마감재와 조명이 공간의 인상을 바꿉니다.` : "구조는 같아도 마감재와 컬러가<br>공간의 인상을 바꿉니다."}</div>
-  <div style="position:absolute;left:64px;right:64px;bottom:72px;display:flex;justify-content:space-between;align-items:center;font-size:19px;color:${C.mute}">
+  <div style="position:absolute;left:96px;right:96px;bottom:170px;height:1px;background:rgba(110,101,90,.25)"></div>
+  <div class="serif" style="position:absolute;left:96px;bottom:200px;font-size:24px;line-height:1.6;color:${C.mute}">${scope === "region" ? `${new Set(homes.map((h) => complexKey(h.apartment))).size}개 단지, ${sizesOf(homes)[0]}평부터 ${sizesOf(homes).at(-1)}평까지.<br>마감재와 컬러가 공간의 인상을 바꿉니다.` : sizesOf(homes).length > 1 ? `${sizesOf(homes)[0]}평부터 ${sizesOf(homes).at(-1)}평까지,<br>마감재와 조명이 공간의 인상을 바꿉니다.` : "구조는 같아도 마감재와 컬러가<br>공간의 인상을 바꿉니다."}</div>
+  <div style="position:absolute;left:96px;right:96px;bottom:100px;display:flex;justify-content:space-between;align-items:center;font-size:19px;color:${C.mute}">
     <span style="font-weight:700;letter-spacing:.04em">${BRAND}</span><span>넘겨서 보기 ›</span></div>
 </div>`),
   home: ({ room, h, post, i }) => muaPage(`
 <div class="card">
   <img class="ph full" src="${img(h.hero.imageUrl)}"><div class="mshade"${post ? ' style="background:linear-gradient(180deg,rgba(0,0,0,.18) 0%,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 42%,rgba(0,0,0,.62) 100%)"' : ""}></div>
   <div class="mb">${BRAND}</div>
-  ${post ? `<div style="position:absolute;right:56px;top:46px;font-size:22px;font-weight:600;color:#fff;text-shadow:0 1px 12px rgba(0,0,0,.25)">${pad(i + 1)}</div>` : ""}
-  <div style="position:absolute;left:56px;right:56px;bottom:${post ? 110 : 150}px">
+  ${post ? `<div style="position:absolute;right:96px;top:80px;font-size:22px;font-weight:600;color:#fff;text-shadow:0 1px 12px rgba(0,0,0,.25)">${pad(i + 1)}</div>` : ""}
+  <div style="position:absolute;left:96px;right:96px;bottom:${post ? 150 : 170}px">
     <div class="mh" style="font-size:58px">${post ? esc(headlineOf(h, room)) : `${esc(aptKo(h))}<br>${esc(headlineOf(h, room))}`}</div>
     ${post && NOTES[h.no]?.[`${room}설명`] ? `<div style="margin-top:22px;font-size:27px;line-height:1.6;color:rgba(255,255,255,.92);text-shadow:0 1px 14px rgba(0,0,0,.3)">${NOTES[h.no][`${room}설명`]}</div>` : ""}
     <div class="chip">#${esc(pyKo(h))} ${esc(room)}</div>
@@ -725,8 +725,8 @@ const muaStyle = {
   points: ({ name, post }) => muaPage(`
 <div class="card" style="background:#E8DECF">
   ${muaHead(name, "POINT")}
-  <div class="serif" style="position:absolute;left:64px;right:64px;top:190px;font-size:56px;font-weight:500;line-height:1.42;letter-spacing:-.02em;color:${C.ink}">${post.points.title}</div>
-  <div style="position:absolute;left:64px;right:64px;top:450px">
+  <div class="serif" style="position:absolute;left:96px;right:96px;top:210px;font-size:56px;font-weight:500;line-height:1.42;letter-spacing:-.02em;color:${C.ink}">${post.points.title}</div>
+  <div style="position:absolute;left:96px;right:96px;top:470px">
     ${post.points.items.map((it, k) => `
     <div style="display:flex;gap:34px;padding:38px 0;border-top:1px solid rgba(110,101,90,.25)">
       <div style="width:64px;font-size:30px;font-weight:600;color:${C.wood}">${pad(k + 1)}</div>
@@ -742,8 +742,8 @@ const muaStyle = {
     return muaPage(`
 <div class="card" style="background:#E8DECF">
   ${muaHead(name, "GUIDE")}
-  <div class="serif" style="position:absolute;left:64px;right:64px;top:190px;font-size:56px;font-weight:500;line-height:1.42;letter-spacing:-.02em;color:${C.ink}">${post.guide.title}</div>
-  <div style="position:absolute;left:64px;right:64px;top:450px">
+  <div class="serif" style="position:absolute;left:96px;right:96px;top:210px;font-size:56px;font-weight:500;line-height:1.42;letter-spacing:-.02em;color:${C.ink}">${post.guide.title}</div>
+  <div style="position:absolute;left:96px;right:96px;top:470px">
     ${post.guide.items.map((it) => {
       const refs = it.refs.map((n) => byNo.get(n)).filter(Boolean);
       return `
