@@ -16,7 +16,8 @@ Next.js 14 (App Router) · TypeScript · Tailwind. 도메인 `planodesign.kr`(�
 - `no` 는 `scripts/.no-map.json`(pageId→no)에 영구 고정 → 비공개 후 재공개해도 URL 불변. 이 파일 수동 편집 금지.
 - 한 번에 5건 넘게 비공개로 빠지면 동기화가 중단된다 → 의도한 것이면 `--yes`.
 - `src/lib/seed.ts` 는 **자동 생성. 직접 수정 금지.** `src/lib/data.ts` 는 seed 를 읽기만 하고 **캐시하지 않는다**(`unstable_cache` 는 배포 간 복원돼 새 seed 가 안 나옴, commit 4cda816).
-- API 라우트·Supabase·환경변수 런타임 의존 없음. 상담은 노션 폼 링크.
+- API 라우트·환경변수 런타임 의존 없음. 상담은 노션 폼 링크.
+- **방문 기록(2026-12-10)**: `SiteTracker`(layout)가 planodesign.kr에서만 페이지 보기·상담 신청 버튼(`data-track="consult"`) 클릭을 Supabase RPC `track_site_event`로 보낸다(publishable 키, 개인정보 없음). 결과는 PLANO ERP › 자료실 › 포트폴리오·마케팅 › 홈페이지. 실패해도 화면엔 영향 없음.
 - 증분은 **사진 단위**: 이미지마다 `key`(노션 파일 경로, 서명 쿼리 제외)를 seed 에 기록 → 페이지가 바뀌어도 같은 사진은 재사용, 새/교체 사진만 받는다. 파일명은 key 해시.
 
 ### 동기화 → 배포

@@ -59,6 +59,7 @@ export default function ConsultantPage() {
           </p>
           <a
             href={CONSULT_FORM_URL}
+            data-track="consult"
             target="_blank"
             rel="noopener noreferrer"
             className="btn btn-light mt-9 min-w-[240px]"

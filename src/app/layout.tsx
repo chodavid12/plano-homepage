@@ -3,6 +3,7 @@ import "./globals.css";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import FloatingInquiry from "@/components/layout/FloatingInquiry";
+import SiteTracker from "@/components/layout/SiteTracker";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.planodesign.kr"),
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main className="flex-1">{children}</main>
         <Footer />
         <FloatingInquiry />
+        <SiteTracker />
       </body>
     </html>
   );
