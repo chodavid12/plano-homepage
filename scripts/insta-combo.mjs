@@ -4,6 +4,7 @@
 //   node scripts/insta-combo.mjs                    # scripts/insta-posts/마감재 조합.json → insta/마감재 조합/
 //   node scripts/insta-combo.mjs --post="파일이름"
 //
+// 정보형으로도 쓴다: 카드에 kicker(예 "TIP 01 · 거실")를 주면 단지명 자리에 들어간다.
 // 집 카드: 위 1080×1050 사진(핫스팟 라벨) + 아래 종이 띠(라벨 지점 확대 스와치 + 조합 포인트).
 // 사진: "no:공간:순번"(노션 정렬 기준 1부터), pos = object-position. 라벨 x·y 는 사진 영역(1080×1050) 기준 px.
 // 고화질: INSTA_HIRES_DIR(노션 원본 <uuid>.jpg) 이 있으면 우선 사용. 폰트: PRETENDARD_WOFF2.
@@ -78,6 +79,10 @@ const swatch = (src, pos, l0, d = 92, z = 3) => { const l = { x: l0.sx ?? l0.x, 
   <img style="position:absolute;left:${d / 2 - l.x * z}px;top:${d / 2 - l.y * z}px;width:${W * z}px;height:${PH * z}px;object-fit:cover;object-position:${pos}" src="${src}"></div>`; };
 const swatches = (src, pos, labels, d, max = 4) => `<div style="flex:none;display:flex;width:${max * d - (max - 1) * 14}px">${labels.filter((l) => l.sw !== false).map((l, i) => `<div style="margin-left:${i ? -14 : 0}px">${swatch(src, pos, l, d)}</div>`).join("")}</div>`;
 
+/** band:"number" 이면 스와치 대신 큰 번호(정보형 TIP 게시물용) */
+const NUM = POST.band === "number";
+const num = (i, size, w) => `<div class="jost" style="flex:none;width:${w}px;font-size:${size}px;font-weight:300;line-height:1;color:${C.wood}">${pad(i + 1)}</div>`;
+
 const cards = [];
 // 1. 커버 — 사진 풀블리드 + 제목
 {
@@ -89,7 +94,7 @@ const cards = [];
   <div class="abs" style="left:96px;top:84px;font-size:22px;font-weight:700;letter-spacing:.04em;color:#fff">PLANO DESIGN</div>
   <div class="abs" style="left:96px;right:96px;bottom:150px;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.3)">
     <div style="font-size:24px;font-weight:500;letter-spacing:.02em;opacity:.9">${esc(fill(cv.sub))}</div>
-    <div style="margin-top:18px;font-size:66px;font-weight:500;line-height:1.26;letter-spacing:-.03em">${cv.title}</div>
+    <div style="margin-top:18px;font-size:66px;font-weight:500;line-height:1.26;letter-spacing:-.03em">${fill(cv.title)}</div>
   </div>
   <div class="abs" style="right:96px;bottom:100px;font-size:20px;color:#fff;opacity:.85">넘겨서 보기 ›</div>`));
 }
@@ -105,23 +110,23 @@ homes.forEach((h, i) => {
     ${h.labels.map(spot).join("")}
   </div>
   <div class="abs" style="left:96px;right:96px;top:${PH}px;height:${H - PH}px;display:flex;align-items:center;gap:40px">
-    ${swatches(h.src, h.pos, h.labels, 92)}
+    ${NUM ? num(i, 120, 330) : swatches(h.src, h.pos, h.labels, 92)}
     <div style="flex:1;min-width:0">
-      <div style="font-size:20px;font-weight:600;color:${C.wood}">${esc(aptKo(h.p))}</div>
+      <div style="font-size:20px;font-weight:600;color:${C.wood}">${esc(h.kicker ?? aptKo(h.p))}</div>
       <div style="margin-top:10px;font-size:29px;font-weight:600;line-height:1.42;letter-spacing:-.025em">${h.point}</div>
     </div>
   </div>`));
 });
 // 끝. 조합 모아보기 — 저장용
 cards.push(page(`
-  <div class="abs" style="left:96px;right:96px;top:88px;display:flex;justify-content:space-between;font-size:18px;letter-spacing:.2em;color:${C.mute}"><span>COMBINATION</span><span>PLANO DESIGN</span></div>
+  <div class="abs" style="left:96px;right:96px;top:88px;display:flex;justify-content:space-between;font-size:18px;letter-spacing:.2em;color:${C.mute}"><span>${esc(POST.end.over ?? "COMBINATION")}</span><span>PLANO DESIGN</span></div>
   <div class="abs" style="left:96px;right:96px;top:132px;height:1px;background:${C.line}"></div>
-  <div class="abs serif" style="left:96px;right:96px;top:190px;font-size:50px;font-weight:500;line-height:1.4">${POST.end.title}</div>
+  <div class="abs serif" style="left:96px;right:96px;top:190px;font-size:50px;font-weight:500;line-height:1.4">${fill(POST.end.title)}</div>
   <div class="abs" style="left:96px;right:96px;top:400px">
     ${homes.map((h) => `
     <div style="display:flex;align-items:center;gap:30px;padding:20px 0;border-top:1px solid ${C.line}">
-      ${swatches(h.src, h.pos, h.labels.slice(0, 3), 68, 3)}
-      <div style="flex:1"><div style="font-size:18px;color:${C.mute}">${esc(aptKo(h.p))}</div>
+      ${NUM ? num(homes.indexOf(h), 64, 176) : swatches(h.src, h.pos, h.labels.slice(0, 3), 68, 3)}
+      <div style="flex:1"><div style="font-size:18px;color:${C.mute}">${esc(h.kicker ?? aptKo(h.p))}</div>
         <div style="margin-top:4px;font-size:27px;font-weight:700">${esc(h.short)}</div></div>
     </div>`).join("")}
   </div>
@@ -131,7 +136,7 @@ cards.push(page(`
 const cp = POST.caption;
 const caption = [
   fill(cp.hook), "", fill(cp.lead), "",
-  ...homes.map((h, i) => `${pad(i + 1)} ${aptKo(h.p)}\n${h.labels.map((l) => `· ${l.text.replace(" · ", ": ")}`).join("\n")}\n→ ${h.point.replace(/<br>/g, " ")}`).join("\n\n").split("\n"),
+  ...homes.map((h, i) => `${pad(i + 1)} ${h.kicker ?? aptKo(h.p)}\n${h.labels.map((l) => `· ${l.text.replace(" · ", ": ")}`).join("\n")}\n→ ${h.point.replace(/<br>/g, " ")}`).join("\n\n").split("\n"),
   "", cp.close, "", cp.tags,
 ].join("\n");
 
