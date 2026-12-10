@@ -95,6 +95,60 @@ const tex = (t, style) => `<div class="abs" style="${style};overflow:hidden"><im
 
 // ── 카드 ──────────────────────────────────────────────
 const cards = [];
+const isTop = (label) => stats.find((s) => label.includes(s.name));
+/** 사진 위 핫스팟 — 점 + 라벨. side "l" 이면 라벨을 점 왼쪽에 둔다. TOP3 자재는 짙은 라벨 */
+const spot = (l) => {
+  const top = isTop(l.text);
+  const pill = `<span style="padding:10px 18px;border-radius:999px;font-size:23px;font-weight:600;white-space:nowrap;${top ? `background:${C.ink};color:#fff` : "background:rgba(250,248,243,.94);color:" + C.ink};box-shadow:0 6px 18px -6px rgba(0,0,0,.35)">${esc(l.text)}</span>`;
+  const dot = `<span style="flex:none;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 0 0 7px rgba(255,255,255,.38),0 2px 8px rgba(0,0,0,.3)"></span>`;
+  return l.side === "l"
+    ? `<div class="abs" style="right:${W - l.x - 9}px;top:${l.y - 22}px;display:flex;align-items:center;gap:12px">${pill}${dot}</div>`
+    : `<div class="abs" style="left:${l.x - 9}px;top:${l.y - 22}px;display:flex;align-items:center;gap:12px">${dot}${pill}</div>`;
+};
+const shade = `<div class="abs" style="inset:0;background:linear-gradient(180deg,rgba(0,0,0,.22) 0%,rgba(0,0,0,0) 16%,rgba(0,0,0,0) 62%,rgba(0,0,0,.6) 100%)"></div>`;
+const logo = `<div class="abs" style="left:96px;top:84px;font-size:22px;font-weight:700;letter-spacing:.04em;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.25)">PLANO DESIGN</div>`;
+const photoCard = (sp, bottom, corner = "") => page(`
+  <img class="abs ph" style="inset:0;width:100%;height:100%;object-position:${sp.pos ?? "50% 50%"}" src="${src(sp.photo)}">
+  ${shade}${logo}
+  ${corner ? `<div class="abs" style="right:96px;top:80px;font-size:22px;font-weight:600;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.25)">${corner}</div>` : ""}
+  ${sp.labels.map(spot).join("")}
+  <div class="abs" style="left:96px;right:96px;bottom:140px;color:#fff">${bottom}</div>`);
+
+if (POST.spots) {
+  // 1. 커버
+  const cv = POST.cover;
+  cards.push(photoCard(cv, `<div style="font-size:62px;font-weight:500;line-height:1.28;letter-spacing:-.03em;text-shadow:0 2px 18px rgba(0,0,0,.3)">${cv.title.replace("{total}", TOTAL)}</div>`));
+  // 2. 순위 — 숫자만 크게
+  cards.push(page(`
+  ${head("RANKING")}
+  <div class="abs serif" style="left:96px;right:96px;top:210px;font-size:56px;font-weight:500;line-height:1.42">${POST.overview.title.replace("{total}", TOTAL)}</div>
+  <div class="abs" style="left:96px;right:96px;top:480px">
+    ${stats.map((s, i) => `
+    <div style="display:flex;align-items:center;gap:30px;padding:30px 0;border-top:1px solid ${C.line}">
+      ${tex(s.texture, "position:relative;flex:none;width:150px;height:150px")}
+      <div style="flex:1"><div style="font-size:22px;color:${C.wood};font-weight:600">${esc(s.label)}</div>
+        <div style="margin-top:6px;font-size:38px;font-weight:700">${esc(s.name)}</div></div>
+      <div style="text-align:right;white-space:nowrap"><span class="jost" style="font-size:80px;line-height:1">${s.used}</span><span style="font-size:26px;color:${C.mute}"> / ${s.total}곳</span></div>
+    </div>`).join("")}
+  </div>
+  ${foot()}`));
+  // 3~. 집마다 핫스팟
+  POST.spots.forEach((sp, i) => {
+    const { p } = photo(sp.photo);
+    cards.push(photoCard(sp, `<div style="font-size:50px;font-weight:600;letter-spacing:-.03em;text-shadow:0 2px 16px rgba(0,0,0,.3)">${esc(aptKo(p))}</div>`, `${pad(i + 1)} / ${pad(POST.spots.length)}`));
+  });
+  // 끝. 조합 요약 + 상담
+  cards.push(page(`
+  ${head("SUMMARY")}
+  <div class="abs serif" style="left:96px;right:96px;top:210px;font-size:56px;font-weight:500;line-height:1.42">${POST.end.title.replace("{n}", allThree.length)}</div>
+  <div class="abs" style="left:96px;right:96px;top:470px;display:flex;gap:16px">
+    ${stats.map((s) => `<div style="flex:1">${tex(s.texture, "position:relative;width:100%;height:420px")}
+      <div style="margin-top:18px;font-size:20px;color:${C.wood};font-weight:600">${esc(s.label)}</div>
+      <div style="margin-top:4px;font-size:27px;font-weight:700">${esc(s.name)}</div></div>`).join("")}
+  </div>
+  <div class="abs" style="left:96px;right:96px;top:1080px;font-size:27px;line-height:1.6;color:#3A342D">${POST.end.sub}</div>
+  ${foot("상담 신청은 프로필 링크에서")}`, C.paper2));
+} else {
 
 // 1. 커버 — 텍스처 3단
 cards.push(page(`
@@ -177,6 +231,8 @@ cards.push(page(`
   </div>
   <div class="abs" style="left:96px;right:96px;bottom:84px;display:flex;justify-content:flex-end;font-size:19px;color:rgba(255,255,255,.85)">상담 신청은 프로필 링크에서</div>
 `));
+
+}
 
 // ── 캡션 ──────────────────────────────────────────────
 const c = POST.caption;
