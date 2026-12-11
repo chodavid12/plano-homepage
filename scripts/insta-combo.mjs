@@ -4,6 +4,7 @@
 //   node scripts/insta-combo.mjs                    # scripts/insta-posts/마감재 조합.json → insta/마감재 조합/
 //   node scripts/insta-combo.mjs --post="파일이름"
 //
+// 비교형: cover.split 로 좌우 반반 커버, endKicker 로 끝 카드 행 제목만 따로.
 // 정보형으로도 쓴다: 카드에 kicker(예 "TIP 01 · 거실")를 주면 단지명 자리에 들어간다.
 // 집 카드: 위 1080×1050 사진(핫스팟 라벨) + 아래 종이 띠(라벨 지점 확대 스와치 + 조합 포인트).
 // 사진: "no:공간:순번"(노션 정렬 기준 1부터), pos = object-position. 라벨 x·y 는 사진 영역(1080×1050) 기준 px.
@@ -81,15 +82,23 @@ const swatches = (src, pos, labels, d, max = 4) => `<div style="flex:none;displa
 
 /** band:"number" 이면 스와치 대신 큰 번호(정보형 TIP 게시물용) */
 const NUM = POST.band === "number";
+/** 스와치 칸 폭 = 이 게시물에서 스와치가 가장 많은 집 기준(칸 폭을 맞춰 글 시작 위치 정렬) */
+const MAXSW = Math.max(1, ...POST.homes.map((h) => h.labels.filter((l) => l.sw !== false).length));
 const num = (i, size, w) => `<div class="jost" style="flex:none;width:${w}px;font-size:${size}px;font-weight:300;line-height:1;color:${C.wood}">${pad(i + 1)}</div>`;
 
 const cards = [];
 // 1. 커버 — 사진 풀블리드 + 제목
 {
   const cv = POST.cover;
-  const { src } = photo(cv.photo);
+  // split: [{photo,pos,tag}, {…}] 이면 좌우 반반 비교 커버
+  const bg = cv.split
+    ? cv.split.map((c, i) => `<div class="abs" style="top:0;bottom:0;left:${i * W / 2}px;width:${W / 2}px;overflow:hidden">
+      <img class="ph" style="object-position:${c.pos}" src="${photo(c.photo).src}">
+      <div class="abs" style="left:0;right:0;top:170px;text-align:center"><span style="padding:10px 22px;border-radius:999px;font-size:24px;font-weight:600;background:rgba(250,248,243,.94);color:${C.ink}">${esc(c.tag)}</span></div></div>`).join("")
+      + `<div class="abs" style="left:${W / 2 - 2}px;top:0;bottom:0;width:4px;background:#fff"></div>`
+    : `<img class="abs ph" style="inset:0;object-position:${cv.pos}" src="${photo(cv.photo).src}">`;
   cards.push(page(`
-  <img class="abs ph" style="inset:0;object-position:${cv.pos}" src="${src}">
+  ${bg}
   <div class="abs" style="inset:0;background:linear-gradient(180deg,rgba(0,0,0,.2) 0%,rgba(0,0,0,0) 18%,rgba(0,0,0,0) 52%,rgba(0,0,0,.62) 100%)"></div>
   <div class="abs" style="left:96px;top:84px;font-size:22px;font-weight:700;letter-spacing:.04em;color:#fff">PLANO DESIGN</div>
   <div class="abs" style="left:96px;right:96px;bottom:150px;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.3)">
@@ -106,11 +115,11 @@ homes.forEach((h, i) => {
     <img class="ph" style="object-position:${h.pos}" src="${h.src}">
     <div class="abs" style="inset:0;background:linear-gradient(180deg,rgba(0,0,0,.2) 0%,rgba(0,0,0,0) 16%)"></div>
     <div class="abs" style="left:96px;top:84px;font-size:22px;font-weight:700;letter-spacing:.04em;color:#fff">PLANO DESIGN</div>
-    <div class="abs" style="right:96px;top:80px;font-size:22px;font-weight:600;color:#fff">${pad(i + 1)} / ${pad(N)}</div>
+    <div class="abs" style="right:96px;top:80px;font-size:22px;font-weight:600;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.45)">${pad(i + 1)} / ${pad(N)}</div>
     ${h.labels.map(spot).join("")}
   </div>
   <div class="abs" style="left:96px;right:96px;top:${PH}px;height:${H - PH}px;display:flex;align-items:center;gap:40px">
-    ${NUM ? num(i, 120, 330) : swatches(h.src, h.pos, h.labels, 92)}
+    ${NUM ? num(i, 120, 330) : swatches(h.src, h.pos, h.labels, 92, Math.min(4, MAXSW))}
     <div style="flex:1;min-width:0">
       <div style="font-size:20px;font-weight:600;color:${C.wood}">${esc(h.kicker ?? aptKo(h.p))}</div>
       <div style="margin-top:10px;font-size:29px;font-weight:600;line-height:1.42;letter-spacing:-.025em">${h.point}</div>
@@ -124,10 +133,11 @@ cards.push(page(`
   <div class="abs serif" style="left:96px;right:96px;top:190px;font-size:50px;font-weight:500;line-height:1.4">${fill(POST.end.title)}</div>
   <div class="abs" style="left:96px;right:96px;top:400px">
     ${homes.map((h) => `
-    <div style="display:flex;align-items:center;gap:30px;padding:20px 0;border-top:1px solid ${C.line}">
-      ${NUM ? num(homes.indexOf(h), 64, 176) : swatches(h.src, h.pos, h.labels.slice(0, 3), 68, 3)}
-      <div style="flex:1"><div style="font-size:18px;color:${C.mute}">${esc(h.kicker ?? aptKo(h.p))}</div>
-        <div style="margin-top:4px;font-size:27px;font-weight:700">${esc(h.short)}</div></div>
+    <div style="display:flex;align-items:center;gap:30px;padding:${N <= 2 ? 44 : 20}px 0;border-top:1px solid ${C.line}">
+      ${NUM ? num(homes.indexOf(h), 64, 176) : swatches(h.src, h.pos, h.labels.slice(0, 3), N <= 2 ? 120 : 68, Math.min(3, MAXSW))}
+      <div style="flex:1"><div style="font-size:${N <= 2 ? 20 : 18}px;color:${C.mute}">${esc(h.endKicker ?? h.kicker ?? aptKo(h.p))}</div>
+        <div style="margin-top:4px;font-size:${N <= 2 ? 36 : 27}px;font-weight:700">${esc(h.short)}</div>
+        ${h.tip ? `<div style="margin-top:8px;font-size:23px;color:${C.mute}">${esc(h.tip)}</div>` : ""}</div>
     </div>`).join("")}
   </div>
   <div class="abs" style="left:96px;right:96px;bottom:100px;display:flex;justify-content:space-between;font-size:19px;color:${C.mute}"><span style="font-weight:700;letter-spacing:.04em">PLANO DESIGN</span><span>${esc(POST.end.foot)}</span></div>`));
